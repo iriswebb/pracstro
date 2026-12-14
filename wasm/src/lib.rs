@@ -66,16 +66,13 @@ pub unsafe fn webephem_query(
     let value = query::property_of(
         &object,
         parse_property(property)?,
-        &value::RefFrame {
-            latlong: latlong,
-            date: date,
-        },
+        &value::RefFrame { latlong, date },
     )?;
 
     if formatted {
-        return Ok(format!("{}", value));
+        Ok(format!("{}", value))
     } else {
-        return Ok(format!("{:#}", value));
+        Ok(format!("{:#}", value))
     }
 }
 
@@ -109,14 +106,7 @@ pub unsafe fn webephem_batch_query(
     }) {
         let date = pracstro::time::Date::from_unix(d);
 
-        let value = query::property_of(
-            &object,
-            prop.clone(),
-            &value::RefFrame {
-                latlong: latlong,
-                date: date,
-            },
-        )?;
+        let value = query::property_of(&object, prop.clone(), &value::RefFrame { latlong, date })?;
 
         if formatted {
             ephem.push(format!("{}", value));

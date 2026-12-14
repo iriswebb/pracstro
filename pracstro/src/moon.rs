@@ -87,8 +87,11 @@ impl Moon {
             ml.degrees() + ev + (6.2886 * mmp.sin()) - ae + (0.214 * (mmp * 2.0).sin()),
         );
 
+        // Variation
+        let v = 0.6583 * (2.0 * (lp - lambdasun).degrees()).to_radians().sin();
+
         // True longitude
-        let lpp = time::Angle::from_degrees(lp.degrees() + (1.3166 * (lp - lambdasun).sin()));
+        let lpp = time::Angle::from_degrees(lp.degrees() + v);
 
         // Corrected longitude of the node
         let np = time::Angle::from_degrees(
@@ -169,8 +172,8 @@ mod tests {
         assert_eq!(
             MOON.location(time::Date::from_julian(2460748.554861)),
             coord::Coord::from_equatorial(
-                time::Angle::from_degminsec(172, 11, 15.7),
-                time::Angle::from_degminsec(3, 59, 15.2)
+                time::Angle::from_degminsec(172, 5, 53.7),
+                time::Angle::from_degminsec(4, 2, 1.73)
             )
         );
     }
@@ -184,7 +187,7 @@ mod tests {
                 29,
                 time::Angle::default()
             )),
-            0.002799062630499616
+            0.002798391697423741
         );
         assert_eq!(
             MOON.illumfrac(time::Date::from_calendar(
@@ -193,7 +196,7 @@ mod tests {
                 09,
                 time::Angle::default()
             )),
-            0.8694887493109439
+            0.860185142303757
         );
         assert_eq!(
             MOON.magnitude(time::Date::from_calendar(
@@ -202,7 +205,7 @@ mod tests {
                 25,
                 time::Angle::default()
             )),
-            -11.366493493867907
+            -11.34571745146795
         );
     }
 

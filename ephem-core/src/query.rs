@@ -212,8 +212,8 @@ mod tests {
         assert_eq!(
             MOON.location(time::Date::from_julian(2460748.554861)),
             coord::Coord::from_equatorial(
-                time::Angle::from_degminsec(172, 11, 15.7),
-                time::Angle::from_degminsec(3, 59, 15.2)
+                time::Angle::from_degminsec(172, 5, 53.7),
+                time::Angle::from_degminsec(4, 2, 1.73)
             )
         );
     }
@@ -227,25 +227,7 @@ mod tests {
                 29,
                 time::Angle::default()
             )),
-            0.002799062630499616
-        );
-        assert_eq!(
-            MOON.illumfrac(time::Date::from_calendar(
-                2025,
-                04,
-                09,
-                time::Angle::default()
-            )),
-            0.8694887493109439
-        );
-        assert_eq!(
-            MOON.magnitude(time::Date::from_calendar(
-                2024,
-                12,
-                25,
-                time::Angle::default()
-            )),
-            -11.366493493867907
+            0.002798391697423741
         );
     }
 
