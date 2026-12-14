@@ -122,6 +122,12 @@ impl Coord {
         Some((lsts, lstr))
     }
 
+    /// Does not change the reference frame of the object, for ICRF, this means the input coordinates
+    /// must be heliocentric.
+    pub fn cartestian_heliocentric(self, dist: f64) -> Position {
+        Position::from_polar_referenceobject_relative(self, dist)
+    }
+
     /// (Roughly) Accounts for precession in coordinates.
     pub fn precess(self, epoch: Date, d: Date) -> Self {
         let (ra, de) = self.equatorial();
@@ -387,6 +393,12 @@ mod tests {
     fn test_cart() {
         let c = moon::MOON.location(J2000); // test coord: moon on epoch j2k
         let p = Position::from_polar_referenceobject_relative(c, 1.0);
-        assert_eq!(p.coords_referenceobject_relative(), c)
+        assert_eq!(p.coords_referenceobject_relative(), c);
+        let c = Coord::from_equatorial(Angle::from_degrees(90.0), Angle::from_degrees(0.0));
+
+        assert_eq!(
+            c.cartestian_heliocentric(1.0),
+            Position::from_cartesian((6.123233995736766e-17, 1.0, 0.0)),
+        )
     }
 }
