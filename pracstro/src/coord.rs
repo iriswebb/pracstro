@@ -12,12 +12,9 @@
 //!
 //! This type also contains algorithms for converting from Cartesian (rectangular) coordinates, rise and set times, distance between angles, etc.
 
-use crate::celobj::CelObj;
 use crate::time::*;
-use glam::{
-    f64::{DMat3, DVec3},
-    DMat2,
-};
+use crate::CelestialObject;
+use glam::f64::{DMat3, DVec3};
 
 #[cfg(feature = "libm")]
 #[allow(unused_imports)]
@@ -364,7 +361,7 @@ mod tests {
     fn test_horiz() {
         let arcturus = Coord::from_equatorial(
             Angle::from_clock(14, 16, 50.0),
-            Angle::from_degminsec(19, 02, 50.1),
+            Angle::from_degminsec(19, 2, 50.1),
         );
         let sirius = Coord::from_equatorial(
             Angle::from_clock(6, 46, 13.1),

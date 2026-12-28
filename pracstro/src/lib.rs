@@ -8,14 +8,14 @@ of celestial objects, such as the moon, sun, planets, and stars.
 
 ```
 use pracstro::*;
-use pracstro::celobj::CelObj;
+use pracstro::celobj::CelestialObject;
 
 let now_date = time::Date::from_calendar(2025, 4, 16, time::Angle::from_clock(0, 0, 0.0));
 let now_time = time::Angle::from_clock(19, 41, 11.0);
 let my_latitude = time::Angle::from_degrees(30.5);
 let my_longitude = time::Angle::from_degrees(-110.0);
 
-sol::VENUS.location(now_date).horizon(now_date, my_latitude, my_longitude); // Get the horizontal coordinates of Venus
+sol::VENUS.location_from_earth(now_date).horizon(now_date, my_latitude, my_longitude); // Get the horizontal coordinates of Venus
 moon::MOON.illumfrac(now_date); // The illuminated fraction of the moons surface
 time::Angle::from_degrees(120.0).clock(); // 16h00m00s
 ```
@@ -53,6 +53,8 @@ These types have methods to get the properties of this data. Primarily in pairs 
 representation of that data. Although lone methods that get certain data for a type do exist.
 */
 
+#![allow(clippy::excessive_precision)]
+#![allow(clippy::zero_prefixed_literal)]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;

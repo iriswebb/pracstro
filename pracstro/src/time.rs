@@ -526,7 +526,7 @@ mod tests {
             (1985, 2, 17, Angle::from_decimal(6.0))
         );
         assert_eq!(
-            Date::from_calendar(1967, 04, 12, Angle::from_turns(0.6))
+            Date::from_calendar(1967, 4, 12, Angle::from_turns(0.6))
                 .time()
                 .decimal(),
             14.400000002235174

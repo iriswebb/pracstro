@@ -11,7 +11,7 @@ Contains one main type, `Moon`, with methods for:
 * Parallax
 */
 use crate::{
-    celobj::CelObj,
+    celobj::CelestialObject,
     coord::{self, Position},
     sol, time,
 };
@@ -66,7 +66,7 @@ impl Moon {
         /* Calculation of the Sun's position */
         let day = d.julian() - self.epoch; /* Date within epoch */
         let m = time::Angle::from_degrees(((360.0 / 365.2422) * day) + 278.833540 - 282.596403); /* Convert from perigee co-ordinates to epoch 1980.0 */
-        let lambdasun = sol::SUN.location(d).ecliptic(d).0;
+        let lambdasun = sol::SUN.location_from_earth(d).ecliptic(d).0;
 
         // Moon's mean longitude
         let ml = time::Angle::from_degrees(13.1763966 * day + self.l0);

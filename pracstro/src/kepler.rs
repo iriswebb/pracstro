@@ -2,7 +2,7 @@
 //!
 //! Adapted from XEphem's `libastro`
 
-use crate::celobj::CelObj;
+use crate::celobj::CelestialObject;
 use crate::coord::Coord;
 use crate::time::Angle;
 use crate::time::Date;
@@ -92,7 +92,7 @@ fn kepler(m: Angle, ecc: f64) -> f64 {
         delta = e - ecc * e.sin() - m;
         e -= delta / (1.0 - ecc * e.cos());
     }
-    return e.to_degrees();
+    e.to_degrees()
 }
 
 /// Solves True Anomaly and the radius vector for Elliptic orbits only:
@@ -126,7 +126,7 @@ fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
         let a = q / (1.0 - e);
         // Gauss gravitational constant
         let m = 1.720209895E-2f64.to_degrees() * tp / (a * a * a).sqrt();
-        return vr(Angle::from_degrees(m), e, a);
+        vr(Angle::from_degrees(m), e, a)
     }
     // Hyperbolic
     else {
@@ -145,7 +145,7 @@ fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
             adgg2 = adgg;
             gs = (g * g + 1.0).sqrt();
             dg = -(e * g - (g + gs).ln() - n) / (e - 1.0 / gs);
-            g = g + dg;
+            g += dg;
             adgg = (dg / g).abs();
         }
         gs = (g * g + 1.0).sqrt();
@@ -155,14 +155,18 @@ fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
                 .to_degrees(),
         );
         let r = q * (1.0 + e) / (1.0 + e * v.cos());
-        return (v, r);
+        (v, r)
     }
 }
 
 fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> ObjectResult {
     let (lsn, rsn) = (
-        crate::sol::SUN.location(d).ecliptic(d).0.radians(),
-        crate::sol::SUN.distance(d),
+        crate::sol::SUN
+            .location_from_earth(d)
+            .ecliptic(d)
+            .0
+            .radians(),
+        crate::sol::SUN.distance_from_earth(d),
     );
     /* heliocentric latitude (ecl) */
     let lg = lsn + f64::consts::PI;
@@ -179,7 +183,7 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> Object
 
     /* find geocentric ecliptic longitude and latitude */
     let lam = if rpd < rsn {
-        ((-1.0 * rpd * sll) / (rsn - (rpd * cll))).atan() + lg + f64::consts::PI
+        ((-rpd * sll) / (rsn - (rpd * cll))).atan() + lg + f64::consts::PI
     } else {
         ((rsn * sll) / (rpd - (rsn * cll))).atan() + lpd
     };

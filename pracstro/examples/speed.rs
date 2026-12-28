@@ -1,4 +1,4 @@
-use pracstro::{celobj::CelObj, moon, sol, time};
+use pracstro::{celobj::CelestialObject, moon, sol, time};
 use std::time::Instant;
 
 fn run_test(name: &str, n: u32, run: fn() -> ()) {
@@ -19,8 +19,8 @@ fn main() {
     fn ephem() {
         let now = time::Date::now();
         for p in sol::PLANETS {
-            let (ra, de) = p.location(now).equatorial();
-            (ra.clock(), de.to_latitude().degminsec());
+            let (ra, de) = p.location_from_earth(now).equatorial();
+            let _ = (ra.clock(), de.to_latitude().degminsec());
         }
     }
     run_test("Full ephemeris", n, ephem);

@@ -14,13 +14,13 @@ Planets also have methods for:
 
 ```
 use pracstro::{time, sol};
-use pracstro::celobj::CelObj;
+use pracstro::celobj::CelestialObject;
 
 let now = time::Date::now();
 for p in sol::PLANETS {
-    let (ra, de) =  p.location(now).equatorial();
+    let (ra, de) =  p.location_from_earth(now).equatorial();
     let ((rah, ram, _), (ded, dem, _)) = (ra.clock(), de.to_latitude().degminsec());
-    println!("{:<10} {:>2}h{:02} RA {:>3}°{:02}' De {:.2} AU", p.name, rah, ram, ded, dem, p.distance(now));
+    println!("{:<10} {:>2}h{:02} RA {:>3}°{:02}' De {:.2} AU", p.name, rah, ram, ded, dem, p.distance_from_earth(now));
 }
 ```
 
@@ -28,11 +28,10 @@ Orbital property and correction numbers from <https://ssd.jpl.nasa.gov/planets/a
 */
 
 use crate::{
-    celobj::{BaseCatalogObject, CelObj},
+    celobj::{CelestialObject, VisibleObject},
     coord::Position,
-    time,
+    time::{self, Angle},
 };
-use alloc::string::String;
 
 #[cfg(feature = "libm")]
 #[allow(unused_imports)]
@@ -44,27 +43,37 @@ pub struct Sun;
 /// The Sun
 pub const SUN: Sun = Sun;
 
-impl BaseCatalogObject for Sun {
-    fn angdia(&self, d: time::Date) -> Option<time::Angle> {
-        Some(time::Angle::from_degrees(0.5333333333) / self.distance(d))
-    }
-
-    fn phaseangle(&self, _: time::Date) -> Option<time::Angle> {
-        None
+impl core::fmt::Display for Sun {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "Sun")
     }
 }
 
-impl CelObj for Sun {
+impl CelestialObject for Sun {
     fn position(&self, _: time::Date) -> Position {
         Position::ZERO
     }
 
+    fn speed(&self, _: time::Date) -> Option<f64> {
+        Some(0.0)
+    }
+}
+
+impl VisibleObject for Sun {
     fn brightness(&self, d: time::Date) -> f64 {
-        5.0 * self.distance(d).log10() - 26.74
+        5.0 * self.distance_from_earth(d).log10() - 26.74
     }
 
-    fn name(&self) -> String {
-        "Sun".into()
+    fn emits_own_light(&self) -> bool {
+        true
+    }
+
+    fn angular_diameter_from_earth(&self, d: time::Date) -> Angle {
+        time::Angle::from_degrees(0.5333333333) / self.distance_from_earth(d)
+    }
+
+    fn phase_angle_from_earth(&self, _: time::Date) -> Angle {
+        Angle::ZERO
     }
 }
 
@@ -104,7 +113,13 @@ impl Planet {
     }
 }
 
-impl CelObj for Planet {
+impl core::fmt::Display for Planet {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.name)
+    }
+}
+
+impl CelestialObject for Planet {
     /// Returns heliocentric the location of the planets as rectangular coordinates as relative to the Sun, in AU
     ///
     /// From <https://ssd.jpl.nasa.gov/planets/approx_pos.html>
@@ -151,31 +166,36 @@ impl CelObj for Planet {
         Position::from_cartesian((tx, ty, tz))
     }
 
-    fn brightness(&self, d: time::Date) -> f64 {
-        5.0 * ((self.distance(d) * self.sun_distance(d)) / self.illumfrac(d).unwrap().sqrt())
-            .log10()
-            + self.v0
-    }
-
-    fn name(&self) -> String {
-        self.name.into()
+    fn speed(&self, _d: time::Date) -> Option<f64> {
+        todo!()
     }
 }
 
-impl BaseCatalogObject for Planet {
-    fn angdia(&self, d: time::Date) -> Option<time::Angle> {
-        Some(self.theta0 / self.distance(d))
+impl VisibleObject for Planet {
+    fn brightness(&self, d: time::Date) -> f64 {
+        5.0 * ((self.distance_from_earth(d) * self.sun_distance(d))
+            / self.illuminated_fraction_from_earth(d).sqrt())
+        .log10()
+            + self.v0
     }
 
-    fn phaseangle(&self, d: time::Date) -> Option<time::Angle> {
-        let sep = SUN.location(d).dist(self.location(d));
+    fn emits_own_light(&self) -> bool {
+        false
+    }
+
+    fn angular_diameter_from_earth(&self, d: time::Date) -> Angle {
+        self.theta0 / self.distance_from_earth(d)
+    }
+
+    fn phase_angle_from_earth(&self, d: time::Date) -> Angle {
+        let sep = SUN.location_from_earth(d).dist(self.location_from_earth(d));
         let (tx, ty, tz) = self.position(d).cartesian();
         let sp = (tx * tx + ty * ty + tz * tz).sqrt();
-        let upa = time::Angle::asin(SUN.distance(d) * (sep.sin() / sp));
+        let upa = time::Angle::asin(SUN.distance_from_earth(d) * (sep.sin() / sp));
         if (tx * tx + ty * ty + tz * tz).sqrt() < 1.0 {
-            Some(upa)
+            upa
         } else {
-            Some(upa + time::Angle::from_degrees(180.0))
+            upa + time::Angle::from_degrees(180.0)
         }
     }
 }
@@ -376,9 +396,9 @@ pub const PLUTO: Planet = Planet {
 ///
 /// ```
 /// use pracstro::*;
-/// use pracstro::celobj::CelObj;
+/// use pracstro::celobj::CelestialObject;
 /// for p in sol::PLANETS {
-///   println!("{} AU", p.distance(time::Date::now()));
+///   println!("{} AU", p.distance_from_earth(time::Date::now()));
 /// }
 /// ```
 pub const PLANETS: [&Planet; 9] = [
@@ -393,7 +413,7 @@ mod tests {
     #[test]
     fn test_sunpos() {
         assert_eq!(
-            SUN.location(time::Date::from_julian(2268932.541667)),
+            SUN.location_from_earth(time::Date::from_julian(2268932.541667)),
             coord::Coord::from_equatorial(
                 time::Angle::from_degminsec(298, 29, 42.42),
                 time::Angle::from_degminsec(-20, 55, 0.91664)
@@ -405,7 +425,7 @@ mod tests {
     #[test]
     fn test_lambdasun() {
         assert_eq!(
-            SUN.location(time::Date::from_calendar(
+            SUN.location_from_earth(time::Date::from_calendar(
                 1980,
                 7,
                 27,
@@ -425,7 +445,7 @@ mod tests {
     #[test]
     fn test_planet() {
         assert_eq!(
-            VENUS.location(time::Date::from_calendar(
+            VENUS.location_from_earth(time::Date::from_calendar(
                 2025,
                 3,
                 12,
@@ -437,18 +457,18 @@ mod tests {
             )
         );
         assert_eq!(
-            JUPITER.location(time::Date::from_julian(2460748.41871)),
+            JUPITER.location_from_earth(time::Date::from_julian(2460748.41871)),
             coord::Coord::from_equatorial(
                 time::Angle::from_clock(4, 47, 10.5),
-                time::Angle::from_degminsec(22, 01, 7.7)
+                time::Angle::from_degminsec(22, 1, 7.7)
             )
         );
         assert_eq!(
-            MARS.distance(time::Date::from_julian(2460748.41871)),
+            MARS.distance_from_earth(time::Date::from_julian(2460748.41871)),
             0.9721731869765856
         );
         assert_eq!(
-            JUPITER.distance(time::Date::from_julian(2460748.41871)),
+            JUPITER.distance_from_earth(time::Date::from_julian(2460748.41871)),
             5.183932727328779
         );
     }
@@ -456,35 +476,30 @@ mod tests {
     #[test]
     fn test_phase() {
         assert_eq!(
-            VENUS
-                .illumfrac(time::Date::from_calendar(
-                    2025,
-                    03,
-                    24,
-                    time::Angle::default()
-                ))
-                .unwrap(),
+            VENUS.illuminated_fraction_from_earth(time::Date::from_calendar(
+                2025,
+                3,
+                24,
+                time::Angle::default()
+            )),
             0.010520980535268565
         );
         assert_eq!(
-            MARS.illumfrac(time::Date::from_calendar(
+            MARS.illuminated_fraction_from_earth(time::Date::from_calendar(
                 2025,
-                03,
+                3,
                 24,
                 time::Angle::default()
-            ))
-            .unwrap(),
+            )),
             0.9103262022711702
         );
         assert_eq!(
-            VENUS
-                .illumfrac(time::Date::from_calendar(
-                    1996,
-                    07,
-                    22,
-                    time::Angle::default()
-                ))
-                .unwrap(),
+            VENUS.illuminated_fraction_from_earth(time::Date::from_calendar(
+                1996,
+                7,
+                22,
+                time::Angle::default()
+            )),
             0.3098278260898096
         );
     }

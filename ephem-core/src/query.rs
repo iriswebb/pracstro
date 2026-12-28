@@ -1,6 +1,6 @@
 use crate::value::*;
 use pracstro::{self, moon, sol, time};
-use pracstro::{BaseCatalogObject, CelObj};
+use pracstro::{CelestialObject, VisibleObject};
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -54,12 +54,13 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
         }
     }
     match (q, obj.clone()) {
-        (Property::Equatorial, CelestObj::Planet(p)) => {
-            Ok(Value::Crd(p.location(rf.date), CrdView::Equatorial))
-        }
+        (Property::Equatorial, CelestObj::Planet(p)) => Ok(Value::Crd(
+            p.location_from_earth(rf.date),
+            CrdView::Equatorial,
+        )),
         (Property::Equatorial, CelestObj::Sun) => Ok(Value::Crd(
             sol::SUN
-                .location(rf.date)
+                .location_from_earth(rf.date)
                 .precess(time::Date::J2000, rf.date),
             CrdView::Equatorial,
         )),
@@ -122,8 +123,12 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
             };
             Ok(Value::Ang(p.dist(o), AngView::Angle))
         }
-        (Property::Distance, CelestObj::Planet(p)) => Ok(Value::Dist(p.distance(rf.date))),
-        (Property::Distance, CelestObj::Sun) => Ok(Value::Dist(sol::SUN.distance(rf.date))),
+        (Property::Distance, CelestObj::Planet(p)) => {
+            Ok(Value::Dist(p.distance_from_earth(rf.date)))
+        }
+        (Property::Distance, CelestObj::Sun) => {
+            Ok(Value::Dist(sol::SUN.distance_from_earth(rf.date)))
+        }
         (Property::Distance, CelestObj::Moon) => Ok(Value::Dist(moon::MOON.distance(rf.date))),
         (Property::Distance, CelestObj::Star(s)) => {
             Ok(Value::Dist((1.0 / (s.pi.degrees() * 3600.0)) * 206_265.0))
@@ -133,7 +138,7 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
         (Property::Magnitude, CelestObj::Sun) => Ok(Value::Num(sol::SUN.brightness(rf.date))),
         (Property::Magnitude, CelestObj::Moon) => Ok(Value::Num(moon::MOON.magnitude(rf.date))),
         (Property::PhaseDefault, CelestObj::Planet(p)) => Ok(Value::Phase(
-            p.phaseangle(rf.date).unwrap(),
+            p.phase_angle_from_earth(rf.date),
             PhaseView::Default(hemisphere(rf.latlong)),
         )),
         (Property::PhaseDefault, CelestObj::Moon) => Ok(Value::Phase(
@@ -169,11 +174,12 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
             };
             Ok(Value::Phase(p, PhaseView::Illumfrac))
         }
-        (Property::AngDia, CelestObj::Planet(p)) => {
-            Ok(Value::Ang(p.angdia(rf.date).unwrap(), AngView::Angle))
-        }
+        (Property::AngDia, CelestObj::Planet(p)) => Ok(Value::Ang(
+            p.angular_diameter_from_earth(rf.date),
+            AngView::Angle,
+        )),
         (Property::AngDia, CelestObj::Sun) => Ok(Value::Ang(
-            sol::SUN.angdia(rf.date).unwrap(),
+            sol::SUN.angular_diameter_from_earth(rf.date),
             AngView::Angle,
         )),
         (Property::AngDia, CelestObj::Moon) => {
@@ -223,7 +229,7 @@ mod tests {
         assert_eq!(
             MOON.illumfrac(time::Date::from_calendar(
                 2025,
-                03,
+                3,
                 29,
                 time::Angle::default()
             )),

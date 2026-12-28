@@ -1,8 +1,8 @@
 use pracstro::{probe::gen_voyager_1, time::Angle, *};
 
 fn main() {
-    let sd = time::Date::from_calendar(1977, 10, 01, Angle::ZERO);
-    let fd = time::Date::from_calendar(2026, 07, 31, Angle::ZERO);
+    let sd = time::Date::from_calendar(1977, 10, 1, Angle::ZERO);
+    let fd = time::Date::from_calendar(2026, 7, 31, Angle::ZERO);
     let voyager1 = gen_voyager_1();
 
     let mut d = sd.julian();
