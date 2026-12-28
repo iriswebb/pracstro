@@ -6,7 +6,11 @@ use crate::celobj::CelObj;
 use crate::coord::Coord;
 use crate::time::Angle;
 use crate::time::Date;
-use std::f64;
+use core::f64;
+
+#[cfg(feature = "libm")]
+#[allow(unused_imports)]
+use core_maths::*;
 
 /// The result
 #[derive(Debug, Clone, Copy, PartialEq)]

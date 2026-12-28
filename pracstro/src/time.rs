@@ -11,9 +11,15 @@
 //! time::Date::from_calendar(2024, 06, 30, time::Angle::from_clock(16, 30, 0.0)).julian(); // Gets the julian date at 2024-06-30T16:30:00Z
 //! ```
 
-use std::f64::consts::{PI, TAU};
-use std::fmt;
-use std::ops::{Add, Div, Mul, Sub};
+use alloc::format;
+use alloc::string::String;
+use core::f64::consts::{PI, TAU};
+use core::fmt;
+use core::ops::{Add, Div, Mul, Sub};
+
+#[cfg(feature = "libm")]
+#[allow(unused_imports)]
+use core_maths::*;
 
 /**
 Angles and Time are the most prominent use for this type
@@ -457,11 +463,12 @@ impl Date {
     /// Gets the current date
     ///
     /// Since this function relies on SystemTime and duration_since, it does not work for dates before 1970.
+    #[cfg(feature = "std")]
     pub fn now() -> Self {
         use std::time::{SystemTime, UNIX_EPOCH};
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .expect("Expected pre-1970-01-01 date")
+            .expect("Expected post-1970-01-01 date")
             .as_secs() as f64;
         Date::from_unix(now)
     }
@@ -503,9 +510,6 @@ pub fn easter(year: i32) -> (i32, i32) {
     let p = (h + l - (7 * m) + 114) % 31;
     (n, p + 1)
 }
-
-/// Time at epoch J2000
-pub const J2000: Date = Date::from_julian(2451545.0);
 
 #[cfg(test)]
 mod tests {

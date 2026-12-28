@@ -53,6 +53,10 @@ These types have methods to get the properties of this data. Primarily in pairs 
 representation of that data. Although lone methods that get certain data for a type do exist.
 */
 
+#![cfg_attr(not(feature = "std"), no_std)]
+
+extern crate alloc;
+
 pub mod celobj;
 pub mod coord;
 pub mod kepler;

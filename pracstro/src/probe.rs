@@ -2,10 +2,18 @@
 
 */
 
+use crate::alloc::string::ToString;
 use crate::celobj::CelObj;
 use crate::coord::Position;
 use crate::kepler::{self, JPLRawElements};
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
 use InterplanetaryProbeState::*;
+
+#[cfg(feature = "libm")]
+#[allow(unused_imports)]
+use core_maths::*;
 
 /// The state of a space probe
 #[derive(Clone, Debug, PartialEq)]

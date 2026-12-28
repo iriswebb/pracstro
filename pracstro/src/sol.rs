@@ -32,6 +32,11 @@ use crate::{
     coord::Position,
     time,
 };
+use alloc::string::String;
+
+#[cfg(feature = "libm")]
+#[allow(unused_imports)]
+use core_maths::*;
 
 /// A blank type that represents the sun
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

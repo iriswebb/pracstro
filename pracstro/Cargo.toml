@@ -9,4 +9,11 @@ readme = "README.md"
 keywords = ["astronomy"]
 repository = "https://github.com/oliverkwebb/pracstro"
 
+[features]
+default = ["std"]
+std = ["glam/std"]
+libm = ["glam/libm", "core_maths"]
+
 [dependencies]
+glam = { default-features = false, version = "0.34.4", features=["f64"] }
+core_maths = { version = "0.1.1", optional=true }

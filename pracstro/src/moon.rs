@@ -16,6 +16,10 @@ use crate::{
     sol, time,
 };
 
+#[cfg(feature = "libm")]
+#[allow(unused_imports)]
+use core_maths::*;
+
 /// Structure for the moons orbital properties at an epoch.
 ///
 /// There's only one moon, but having the data and routines all in one type is cleaner.

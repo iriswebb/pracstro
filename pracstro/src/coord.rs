@@ -14,6 +14,14 @@
 
 use crate::celobj::CelObj;
 use crate::time::*;
+use glam::{
+    f64::{DMat3, DVec3},
+    DMat2,
+};
+
+#[cfg(feature = "libm")]
+#[allow(unused_imports)]
+use core_maths::*;
 
 /// Gets the mean obliquity of the ecliptic at a certain date
 pub fn mean_obliquity_ecl(d: Date) -> Angle {
@@ -21,6 +29,72 @@ pub fn mean_obliquity_ecl(d: Date) -> Angle {
     Angle::from_degrees(
         23.439_292 - ((46.815 * t + 0.0006 * (t * t) - 0.00181 * (t * t * t)) / 3600.0),
     )
+}
+
+/// The 3D Location of an object relative to another object
+pub struct Observation(DVec3);
+impl Observation {
+    /// ICRF Equatorial Object Relative (x, y, z), AU
+    pub fn from_vec3(x: f64, y: f64, z: f64) -> Self {
+        Self(DVec3::new(x, y, z))
+    }
+
+    /// ICRF Equatorial Object Relative (x, y, z), AU
+    pub fn vec3(&self) -> (f64, f64, f64) {
+        let [x, y, z] = self.0.to_array();
+        (x, y, z)
+    }
+
+    /// In AU
+    pub fn distance(&self) -> f64 {
+        self.0.length()
+    }
+
+    /// Angular distance between two points
+    pub fn elongation(&self, secondary: Observation) -> Angle {
+        Angle::from_radians(self.0.distance(secondary.0))
+    }
+
+    /// Decomposes the column vector into (Right Ascension, Declination, Distance)
+    pub fn polar(&self) -> (Angle, Angle, f64) {
+        let [x, y, z] = self.0.to_array();
+        let r = (x * x + y * y + z * z).sqrt();
+        let lon = Angle::atan2(y, x);
+        let lat = Angle::from_radians((z / r).asin());
+
+        (lon, lat, self.distance())
+    }
+
+    /// Constructs a column vector from (Right Ascension, Declination, Distance)
+    pub fn from_polar(lon: Angle, lat: Angle, dist: f64) -> Self {
+        let x = lat.cos() * lon.cos();
+        let y = lat.cos() * lon.sin();
+        let z = lat.sin();
+
+        Self(DVec3::new(x, y, z) * dist)
+    }
+
+    /// Returns Equatorial Latitude and Longitude
+    pub fn ecliptical(&self, date: Date) -> (Angle, Angle, f64) {
+        let epsilon = mean_obliquity_ecl(date);
+        let equatorial_ecliptic_transformation_matrix = DMat3::from_cols_array_2d(&[
+            [1.0, 0.0, 0.0],
+            [0.0, epsilon.cos(), epsilon.sin()],
+            [0.0, -epsilon.sin(), epsilon.cos()],
+        ]);
+        Self(equatorial_ecliptic_transformation_matrix * self.0).polar()
+    }
+
+    /// Returns Equatorial Latitude and Longitude
+    pub fn from_ecliptical(lambda: Angle, beta: Angle, dist: f64, date: Date) -> Self {
+        let epsilon = mean_obliquity_ecl(date);
+        let ecliptic_equatorial_transformation_matrix = DMat3::from_cols_array_2d(&[
+            [1.0, 0.0, 0.0],
+            [0.0, epsilon.cos(), -epsilon.sin()],
+            [0.0, epsilon.sin(), epsilon.cos()],
+        ]);
+        Self(ecliptic_equatorial_transformation_matrix * Self::from_polar(lambda, beta, dist).0)
+    }
 }
 
 /**
@@ -240,7 +314,7 @@ impl Position {
         self / self.dist()
     }
 }
-use std::ops::{Add, Div, Mul, Sub};
+use core::ops::{Add, Div, Mul, Sub};
 impl Add for Position {
     type Output = Self;
     fn add(self, rhs: Self) -> Self::Output {
@@ -391,7 +465,7 @@ mod tests {
 
     #[test]
     fn test_cart() {
-        let c = moon::MOON.location(J2000); // test coord: moon on epoch j2k
+        let c = moon::MOON.location(Date::J2000); // test coord: moon on epoch j2k
         let p = Position::from_polar_referenceobject_relative(c, 1.0);
         assert_eq!(p.coords_referenceobject_relative(), c);
         let c = Coord::from_equatorial(Angle::from_degrees(90.0), Angle::from_degrees(0.0));

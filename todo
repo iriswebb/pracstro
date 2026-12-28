@@ -6,11 +6,17 @@ Bugs/Internal:
  - [ ] output
  - [ ] query
  - [ ] value
+- [ ] Merge ephem_core and pracstro
 Features:
+- [ ] no_std
+ - [ ] no alloc
 - [ ] Moar Calculations
  - [ ] Coordinate Interpolated Rise and Set times
- - [X](?) add minor planets and other solar objects - kepl
- - [X](?) Constellation bounds (i.e. "what constellation is this is") - iau_constellations
- - [X](?) Some Deep Space Probes? (Dynamic objects) - probe
+ - [X] add minor planets and other solar objects - kepl
+ - [X] Constellation bounds (i.e. "what constellation is this is") - iau_constellations
+ - [X] Some Deep Space Probes? (Dynamic objects) - probe
  - [ ](?) Moons for other planets?
- - [ ](?) Viewing from other objects (Which entails converting EVERYTHING into 3d coords)
+ - [ ] Viewing from other objects (Which entails converting EVERYTHING into 3d coords)
+   - [ ] Horizontal observations from non-earth objects
+ - [ ] Orbital Speed
+ - [ ] Galactic Coords
