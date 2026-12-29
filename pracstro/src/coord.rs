@@ -14,6 +14,9 @@
 
 use crate::time::*;
 use crate::CelestialObject;
+use core::fmt::Debug;
+use core::fmt::Display;
+use core::ops::Neg;
 use glam::f64::{DMat3, DVec3};
 
 #[cfg(feature = "libm")]
@@ -145,6 +148,30 @@ impl Observation {
         Self(rd_ha * ha_aa * Self::from_polar(azi, alt, dist).0)
     }
 
+    /// Converts coordinates to galactic coordinates
+    #[rustfmt::skip]
+    pub fn galactic(self) -> (Angle, Angle, f64) {
+        let equ_gal = DMat3::from_rows_array(&[
+            -0.0669887, -0.8727558, -0.4835389,
+            0.4927285, -0.4503470, 0.7445846,
+            -0.8676008, -0.1883746, 0.4601998,
+        ]);
+
+        Self(equ_gal * self.0).polar()
+    }
+
+    /// Converts coordinates to galactic coordinates
+    #[rustfmt::skip]
+    pub fn from_galactic(gallat: Angle, gallong: Angle, dist: f64) -> Self {
+        let gal_equ = DMat3::from_rows_array(&[
+            -0.0669888, 0.4927285, -0.8676008,
+            -0.8727557, -0.4503469, -0.1883746,
+            -0.4835389, 0.7445846, 0.4601998,
+        ]);
+
+        Self(gal_equ * Self::from_polar(gallat, gallong, dist).0)
+    }
+
     /// In AU
     pub fn distance_from_observer(&self) -> f64 {
         self.0.length()
@@ -246,34 +273,6 @@ impl Position {
         self.0.length()
     }
 }
-use core::fmt::Debug;
-use core::fmt::Display;
-use core::ops::Neg;
-use core::ops::{Add, Div, Mul, Sub};
-impl Add for Position {
-    type Output = Self;
-    fn add(self, rhs: Self) -> Self::Output {
-        Self(self.0 + rhs.0)
-    }
-}
-impl Sub for Position {
-    type Output = Self;
-    fn sub(self, rhs: Self) -> Self::Output {
-        Self(self.0 - rhs.0)
-    }
-}
-impl Mul<f64> for Position {
-    type Output = Self;
-    fn mul(self, rhs: f64) -> Self::Output {
-        Self(self.0 * rhs)
-    }
-}
-impl Div<f64> for Position {
-    type Output = Self;
-    fn div(self, rhs: f64) -> Self::Output {
-        Self(self.0 / rhs)
-    }
-}
 impl Display for Position {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "ICRF {}", self.0)
@@ -300,7 +299,7 @@ mod tests {
     // * Then how can I use these functions?: In conjunction with the functions for correction (procession, nutation, abberation, refraction)
     // Note that even without correction, these tests are almost always within 16' (half the moons diameter).
     #[test]
-    fn test_new_horiz() {
+    fn test_horiz() {
         let arcturus = Observation::from_polar(
             Angle::from_clock(14, 16, 50.0),
             Angle::from_degminsec(19, 2, 50.1),
@@ -390,7 +389,7 @@ mod tests {
     }
 
     #[test]
-    fn test_new_ecliptic() {
+    fn test_ecliptic() {
         let star1 = Observation::from_polar(
             Angle::from_clock(9, 34, 53.6),
             Angle::from_degminsec(19, 32, 14.2),
@@ -413,6 +412,11 @@ mod tests {
             ),
             star1
         );
+    }
+
+    #[test]
+    fn test_galactic() {
+        todo!()
     }
 
     #[test]

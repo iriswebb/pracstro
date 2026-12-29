@@ -44,7 +44,6 @@ This library contains 4 primary modules, which build upon the ones before them:
 Each of these have one or two types that represent a certain kind of data:
 - [`Date`](time::Date) - An instant in continuous time.
 - [`Angle`](time::Angle) - An angle automatically corrected to be between \[0°, 360°\]. Which can also represent a time of day.
-- [`Coord`](coord::Coord) - A pair of angles, representing latitude/longitude on a sphere.
 - [`Position`](coord::Position) - A point in 3D space
 - [`Planet`](sol::Planet) - A planets orbital properties, along with data required for orbital correction.
 - [`Moon`](moon::Moon) - The moons orbital properties.
