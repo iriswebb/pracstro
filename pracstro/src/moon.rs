@@ -12,7 +12,7 @@ Contains one main type, `Moon`, with methods for:
 */
 use crate::{
     celobj::CelestialObject,
-    coord::{self, Position},
+    coord::{self, Observation},
     sol, time,
 };
 
@@ -62,11 +62,11 @@ impl Moon {
     /// Gets a ton of information about the moon that is used by other functions
     ///
     /// From moontool.c by John Walker
-    fn mooninfo(self, d: time::Date) -> (time::Angle, coord::Coord, f64) {
+    fn mooninfo(self, d: time::Date) -> (time::Angle, coord::Observation) {
         /* Calculation of the Sun's position */
         let day = d.julian() - self.epoch; /* Date within epoch */
         let m = time::Angle::from_degrees(((360.0 / 365.2422) * day) + 278.833540 - 282.596403); /* Convert from perigee co-ordinates to epoch 1980.0 */
-        let lambdasun = sol::SUN.location_from_earth(d).ecliptic(d).0;
+        let lambdasun = sol::SUN.location_from_earth(d).ecliptical(d).0;
 
         // Moon's mean longitude
         let ml = time::Angle::from_degrees(13.1763966 * day + self.l0);
@@ -113,16 +113,13 @@ impl Moon {
             // Age of the Moon in degrees
             lpp - lambdasun,
             // Coordinates of the moon
-            coord::Coord::from_ecliptic(lambdamoon, betamoon, d),
-            // Distance from earth
-            dist,
+            coord::Observation::from_ecliptical(lambdamoon, betamoon, dist, d),
         )
     }
 
     /// Gets the cartesian coordinates of the moon in AU
-    pub fn position(self, d: time::Date) -> Position {
-        let (_, crd, dist) = self.mooninfo(d);
-        Position::from_polar_referenceobject_relative(crd, dist).geo_to_solar(d)
+    pub fn position(self, d: time::Date) -> Observation {
+        self.mooninfo(d).1
     }
 
     /// Returns age of phase in Days
@@ -142,13 +139,13 @@ impl Moon {
     /// Returns the coordinates of the moon
     ///
     /// This code has a low accuracy of around 5 degrees
-    pub fn location(self, d: time::Date) -> coord::Coord {
+    pub fn location(self, d: time::Date) -> Observation {
         self.mooninfo(d).1
     }
 
     /// Returns the distance to the moon in AU
     pub fn distance(self, d: time::Date) -> f64 {
-        self.mooninfo(d).2
+        self.mooninfo(d).1.distance_from_observer()
     }
 
     /// Returns angular diameter of the planet at current time
@@ -175,9 +172,10 @@ mod tests {
     fn test_moonlocation() {
         assert_eq!(
             MOON.location(time::Date::from_julian(2460748.554861)),
-            coord::Coord::from_equatorial(
+            coord::Observation::from_polar(
                 time::Angle::from_degminsec(172, 5, 53.7),
-                time::Angle::from_degminsec(4, 2, 1.73)
+                time::Angle::from_degminsec(4, 2, 1.73),
+                0.002678270462085758,
             )
         );
     }
@@ -209,7 +207,7 @@ mod tests {
                 25,
                 time::Angle::default()
             )),
-            -11.34571745146795
+            -11.345717451467952
         );
     }
 
@@ -217,7 +215,7 @@ mod tests {
     fn test_moondist() {
         assert_eq!(
             MOON.distance(time::Date::from_julian(2460748.467894)),
-            0.0026765709280575905
+            0.002676570928057591
         );
         assert_eq!(
             MOON.angdia(time::Date::from_julian(2460748.467894)),

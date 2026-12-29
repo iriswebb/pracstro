@@ -19,7 +19,7 @@ fn main() {
     fn ephem() {
         let now = time::Date::now();
         for p in sol::PLANETS {
-            let (ra, de) = p.location_from_earth(now).equatorial();
+            let (ra, de, _) = p.location_from_earth(now).polar();
             let _ = (ra.clock(), de.to_latitude().degminsec());
         }
     }

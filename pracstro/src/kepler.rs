@@ -3,7 +3,8 @@
 //! Adapted from XEphem's `libastro`
 
 use crate::celobj::CelestialObject;
-use crate::coord::Coord;
+use crate::coord::Observation;
+use crate::coord::Position;
 use crate::time::Angle;
 use crate::time::Date;
 use core::f64;
@@ -16,11 +17,7 @@ use core_maths::*;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ObjectResult {
     /// The Coordinate (Earth Relative 2D Polar)
-    pub coord: Coord,
-    /// Distance from the Earth (AU)
-    pub earthdist: f64,
-    /// Distance from the Sun (AU)
-    pub sundist: f64,
+    pub loc: Position,
     /// Speed (meters per second, Sun Relative)
     pub speed: f64,
 }
@@ -163,7 +160,7 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> Object
     let (lsn, rsn) = (
         crate::sol::SUN
             .location_from_earth(d)
-            .ecliptic(d)
+            .ecliptical(d)
             .0
             .radians(),
         crate::sol::SUN.distance_from_earth(d),
@@ -179,7 +176,7 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> Object
     let (sll, cll) = ll.sin_cos();
 
     /* distance from the Earth */
-    let rho = (rsn * rsn + r * r - 2.0 * rsn * r * cpsi * ll.cos()).sqrt();
+    // let rho = (rsn * rsn + r * r - 2.0 * rsn * r * cpsi * ll.cos()).sqrt();
 
     /* find geocentric ecliptic longitude and latitude */
     let lam = if rpd < rsn {
@@ -191,12 +188,12 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> Object
     let lam = Angle::from_radians(lam).radians();
     let bet = ((rpd * spsi * (lam - lpd).sin()) / (cpsi * rsn * sll)).atan();
 
-    let coord = Coord::from_ecliptic(Angle::from_radians(lam), Angle::from_radians(bet), d);
+    let coord =
+        Observation::from_ecliptical(Angle::from_radians(lam), Angle::from_radians(bet), r, d)
+            .centered_on(Position::ZERO);
 
     ObjectResult {
-        coord,
-        earthdist: rho,
-        sundist: r,
+        loc: coord,
         speed: vis_viva(op10_inv, r),
     }
 }
@@ -286,6 +283,8 @@ pub fn kepl_obj(d: Date, elements: JPLRawElements) -> ObjectResult {
 
 #[cfg(test)]
 mod tests {
+    use crate::coord::Position;
+
     use super::{obj_elliptical, obj_hyperbolic, obj_parabolic, JPLRawElements};
 
     // Test Objects (Generated using JPL Horizons, all elements dated 2026-01-01T00:00:00 TBD)
@@ -361,25 +360,23 @@ mod tests {
         let halebop_loc = obj_parabolic(testdate_halebopp, HALEBOP);
         let voyager2_loc = obj_hyperbolic(testdate_vvoyager, VOYAGER2);
 
-        assert_float_eq!(venus_loc.coord.equatorial().0.degrees(), 162.6198935);
-        assert_float_eq!(venus_loc.coord.equatorial().1.degrees(), 8.325871295);
-        assert_float_eq!(venus_loc.earthdist, 0.9045147);
-        assert_float_eq!(venus_loc.sundist, 0.72468058);
+        let vo = venus_loc.loc.observe_from_position(Position::ZERO);
+        let ho = halebop_loc.loc.observe_from_position(Position::ZERO);
+        let v2o = voyager2_loc.loc.observe_from_position(Position::ZERO);
+
+        assert_float_eq!(vo.polar().0.degrees(), 162.6198935);
+        assert_float_eq!(vo.polar().1.degrees(), 8.325871295);
+        assert_float_eq!(vo.polar().2, 0.72468058);
         assert_float_eq!(venus_loc.speed, 34956.0593699279);
 
-        assert_float_eq!(halebop_loc.coord.equatorial().0.degrees(), 31.0226061);
-        assert_float_eq!(halebop_loc.coord.equatorial().1.degrees(), 43.0141461);
-        assert_float_eq!(halebop_loc.earthdist, 1.35560729);
-        assert_float_eq!(halebop_loc.sundist, 0.918052202);
+        assert_float_eq!(ho.polar().0.degrees(), 31.0226061);
+        assert_float_eq!(ho.polar().1.degrees(), 43.0141461);
+        assert_float_eq!(ho.polar().2, 0.918052202);
         assert_float_eq!(halebop_loc.speed, 43962.419042);
 
-        assert_float_eq!(voyager2_loc.coord.equatorial().0.degrees(), 303.15603528);
-        assert_float_eq!(
-            voyager2_loc.coord.equatorial().1.to_latitude().degrees(),
-            -59.79625509
-        );
-        assert_float_eq!(voyager2_loc.earthdist, 142.6615206);
-        assert_float_eq!(voyager2_loc.sundist, 143.45106309);
+        assert_float_eq!(v2o.polar().0.degrees(), 303.15603528);
+        assert_float_eq!(v2o.polar().1.to_latitude().degrees(), -59.79625509);
+        assert_float_eq!(v2o.polar().2, 143.45106309);
         assert_float_eq!(voyager2_loc.speed, 15262.7067879);
     }
 }

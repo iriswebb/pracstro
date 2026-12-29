@@ -16,7 +16,7 @@ Features:
  - [X] Constellation bounds (i.e. "what constellation is this is") - iau_constellations
  - [X] Some Deep Space Probes? (Dynamic objects) - probe
  - [ ](?) Moons for other planets?
- - [ ] Viewing from other objects (Which entails converting EVERYTHING into 3d coords)
+ - [X] Viewing from other objects (Which entails converting EVERYTHING into 3d coords)
    - [ ] Horizontal observations from non-earth objects
  - [ ] Orbital Speed
  - [ ] Galactic Coords

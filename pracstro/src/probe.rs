@@ -3,7 +3,6 @@
 */
 
 use crate::alloc::string::ToString;
-use crate::coord::Position;
 use crate::kepler::{self, JPLRawElements};
 use crate::CelestialObject;
 use alloc::string::String;
@@ -76,7 +75,7 @@ impl CelestialObject for InterplanetaryProbe {
         match self.life[self.index_of_date(d)] {
             Orbit(o) => {
                 let r = kepler::kepl_obj(d, o);
-                Position::from_polar_referenceobject_relative(r.coord, r.earthdist).geo_to_solar(d)
+                r.loc
             }
             Planet(_, p) => p.position(d),
             Crashed(_) => panic!("Position Requested after its lifetime"),
@@ -794,7 +793,7 @@ pub fn gen_voyager_1() -> InterplanetaryProbe {
 mod test {
     use crate::{
         probe::gen_voyager_1,
-        sol::EARTH,
+        sol::SUN,
         time::{Angle, Date},
         CelestialObject,
     };
@@ -802,13 +801,13 @@ mod test {
     #[test]
     pub fn test_voy1() {
         let voy1 = gen_voyager_1();
-        let l1 = voy1.observe(Date::from_calendar(1980, 5, 15, Angle::ZERO), &EARTH);
-        let l2 = voy1.observe(Date::from_calendar(2026, 7, 25, Angle::ZERO), &EARTH);
+        let l1 = voy1.observe(Date::from_calendar(1980, 5, 15, Angle::ZERO), &SUN);
+        let l2 = voy1.observe(Date::from_calendar(2026, 7, 25, Angle::ZERO), &SUN);
         // Epoch bounds bug check
         // let l3 = voy1.position(Date::from_calendar(1977, 12, 5, Angle::ZERO));
 
-        assert_eq!(l1.equatorial().1, Angle::from_degminsec(7, 44, 4.0));
-        assert_eq!(l2.equatorial().0, Angle::from_degminsec(258, 42, 55.0));
+        assert_eq!(l1.polar().1, Angle::from_degminsec(7, 44, 4.0));
+        assert_eq!(l2.polar().0, Angle::from_degminsec(258, 42, 55.0));
         // assert!((l3 - 0.6835410404001772).abs() < 0.0001);
     }
 }

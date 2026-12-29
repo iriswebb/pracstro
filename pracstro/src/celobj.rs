@@ -2,7 +2,8 @@
 
 use core::fmt::Display;
 
-use crate::coord::{Coord, Position};
+use crate::coord::{Observation, Position};
+use crate::sol::EARTH;
 use crate::time::{self, Angle};
 
 #[cfg(feature = "libm")]
@@ -17,19 +18,25 @@ pub trait CelestialObject: Display {
     /// The speed of the object, in meters per second, sun-relative
     fn speed(&self, d: time::Date) -> Option<f64>;
 
+    /// The coordinates of the object relative to another object, equatorial ICRF AU
+    fn observe(&self, d: time::Date, observing_from: &dyn CelestialObject) -> Observation {
+        self.position(d)
+            .observe_from_position(observing_from.position(d))
+    }
+
     /// Coordinates, Earth Relative
-    fn location_from_earth(&self, d: time::Date) -> Coord {
-        self.position(d).coords_geo(d)
+    fn location_from_earth(&self, d: time::Date) -> Observation {
+        self.position(d).observe(d, &EARTH)
     }
 
     /// The distance from earth
     fn distance_from_earth(&self, d: time::Date) -> f64 {
-        self.position(d).solar_to_geo(d).dist()
+        self.position(d).observe(d, &EARTH).distance_from_observer()
     }
 
-    /// The coordinates of the object relative to another object, equatorial ICRF AU
-    fn observe(&self, d: time::Date, observing_from: &dyn CelestialObject) -> Coord {
-        (self.position(d) - observing_from.position(d)).coords_referenceobject_relative()
+    /// Solar distance
+    fn distance_from_sun(&self, d: time::Date) -> f64 {
+        self.position(d).sun_distance()
     }
 }
 
@@ -51,12 +58,4 @@ pub trait VisibleObject: CelestialObject {
     fn illuminated_fraction_from_earth(&self, d: time::Date) -> f64 {
         0.5 * (1.0 - self.phase_angle_from_earth(d).cos())
     }
-}
-
-/// An object that is possible to query ephemeris from
-pub enum QueryableObject<'a> {
-    /// The Sun, Stars, Planets, Moons, etc
-    Visible(&'a dyn VisibleObject),
-    /// Fixed points, Space Probes
-    Invisible(&'a dyn CelestialObject),
 }
