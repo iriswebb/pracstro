@@ -163,7 +163,7 @@ impl CelestialObject for Planet {
         let ty = eps.cos() * yecl - eps.sin() * zecl;
         let tz = eps.sin() * yecl + eps.cos() * zecl;
 
-        Position::from_cartesian((tx, ty, tz))
+        Position::from_cartesian(tx, ty, tz)
     }
 
     fn speed(&self, _d: time::Date) -> Option<f64> {

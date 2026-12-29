@@ -8,7 +8,7 @@ Bugs/Internal:
  - [ ] value
 - [ ] Merge ephem_core and pracstro
 Features:
-- [ ] no_std
+- [X] no_std
  - [ ] no alloc
 - [ ] Moar Calculations
  - [ ] Coordinate Interpolated Rise and Set times
