@@ -1,4 +1,4 @@
-use pracstro::{moon, time};
+use pracstro::{moon, time, VisibleObject};
 
 const HALFMON: f64 = 14.76529434;
 const EMOJIS: [&str; 8] = ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"];
@@ -30,7 +30,7 @@ fn phaseidx(ilumfrac: f64, mage: f64) -> usize {
 
 fn main() {
     let p = (
-        moon::MOON.illumfrac(time::Date::now()),
+        moon::MOON.illuminated_fraction_from_earth(time::Date::now()),
         moon::MOON.phaseage(time::Date::now()),
     );
     println!(

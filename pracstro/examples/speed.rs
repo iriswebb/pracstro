@@ -1,4 +1,4 @@
-use pracstro::{celobj::CelestialObject, moon, sol, time};
+use pracstro::{celobj::CelestialObject, moon, sol, time, VisibleObject};
 use std::time::Instant;
 
 fn run_test(name: &str, n: u32, run: fn() -> ()) {
@@ -25,6 +25,6 @@ fn main() {
     }
     run_test("Full ephemeris", n, ephem);
     run_test("Moon Phase", n, || {
-        moon::MOON.illumfrac(time::Date::now());
+        moon::MOON.illuminated_fraction_from_earth(time::Date::now());
     });
 }

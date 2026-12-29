@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn test_cart() {
-        let c = moon::MOON.location(Date::J2000); // test coord: moon on epoch j2k
+        let c = moon::MOON.earth_observation(Date::J2000); // test coord: moon on epoch j2k
         let norm = Observation(c.0.normalize());
         let (rac, dec, _) = c.polar();
         let (ran, den, _) = norm.polar();

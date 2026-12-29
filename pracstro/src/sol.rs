@@ -60,7 +60,7 @@ impl CelestialObject for Sun {
 }
 
 impl VisibleObject for Sun {
-    fn brightness(&self, d: time::Date) -> f64 {
+    fn brightness_from_earth(&self, d: time::Date) -> f64 {
         5.0 * self.distance_from_earth(d).log10() - 26.74
     }
 
@@ -167,7 +167,7 @@ impl CelestialObject for Planet {
 }
 
 impl VisibleObject for Planet {
-    fn brightness(&self, d: time::Date) -> f64 {
+    fn brightness_from_earth(&self, d: time::Date) -> f64 {
         5.0 * ((self.distance_from_earth(d) * self.distance_from_sun(d))
             / self.illuminated_fraction_from_earth(d).sqrt())
         .log10()

@@ -15,7 +15,7 @@ pub trait CelestialObject: Display {
     /// The absolute position of the object, equatorial heliocentric ICRF AU
     fn position(&self, d: time::Date) -> Position;
 
-    /// The speed of the object, in meters per second, sun-relative
+    /// The speed of the object, in meters per second, parent-body-relative
     fn speed(&self, d: time::Date) -> Option<f64>;
 
     /// The coordinates of the object relative to another object, equatorial ICRF AU
@@ -42,8 +42,8 @@ pub trait CelestialObject: Display {
 
 /// An object with brightness
 pub trait VisibleObject: CelestialObject {
-    /// The absolute magnitude of the object
-    fn brightness(&self, d: time::Date) -> f64;
+    /// The magnitude of the object as observed from earth
+    fn brightness_from_earth(&self, d: time::Date) -> f64;
 
     /// Does this object emit its own light?
     fn emits_own_light(&self) -> bool;

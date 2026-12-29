@@ -10,10 +10,13 @@ Contains one main type, `Moon`, with methods for:
 * Magnitude
 * Parallax
 */
+use core::fmt::Display;
+
 use crate::{
     celobj::CelestialObject,
     coord::{self, Observation},
-    sol, time,
+    sol::{self, EARTH},
+    time, VisibleObject,
 };
 
 #[cfg(feature = "libm")]
@@ -57,6 +60,49 @@ pub const MOON: Moon = Moon {
     theta0: time::Angle::from_degrees(0.0013312900722),
     pi0: time::Angle::from_degrees(0.0024428825934),
 };
+
+impl Display for Moon {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "Earth Moon")
+    }
+}
+
+impl CelestialObject for Moon {
+    fn position(&self, d: time::Date) -> coord::Position {
+        self.mooninfo(d).1.centered_on(EARTH.position(d))
+    }
+
+    fn speed(&self, _d: time::Date) -> Option<f64> {
+        todo!()
+    }
+
+    fn distance_from_earth(&self, d: time::Date) -> f64 {
+        self.mooninfo(d).1.distance_from_observer()
+    }
+}
+
+impl VisibleObject for Moon {
+    fn brightness_from_earth(&self, d: time::Date) -> f64 {
+        5.0 * (self.distance_from_earth(d) / self.illuminated_fraction_from_earth(d).sqrt()).log10()
+            + 0.21
+    }
+
+    fn emits_own_light(&self) -> bool {
+        false
+    }
+
+    fn illuminated_fraction_from_earth(&self, d: time::Date) -> f64 {
+        (1.0 - self.mooninfo(d).0.cos()) / 2.0
+    }
+
+    fn phase_angle_from_earth(&self, d: time::Date) -> time::Angle {
+        self.mooninfo(d).0
+    }
+
+    fn angular_diameter_from_earth(&self, d: time::Date) -> time::Angle {
+        self.theta0 / self.distance_from_earth(d)
+    }
+}
 
 impl Moon {
     /// Gets a ton of information about the moon that is used by other functions
@@ -118,7 +164,7 @@ impl Moon {
     }
 
     /// Gets the cartesian coordinates of the moon in AU
-    pub fn position(self, d: time::Date) -> Observation {
+    pub fn earth_observation(self, d: time::Date) -> Observation {
         self.mooninfo(d).1
     }
 
@@ -127,40 +173,9 @@ impl Moon {
         29.53058868 * self.mooninfo(d).0.turns()
     }
 
-    /// Returns the illuminated fraction of the Moons surface
-    pub fn illumfrac(self, d: time::Date) -> f64 {
-        (1.0 - self.mooninfo(d).0.cos()) / 2.0
-    }
-
-    /// Returns the phase angle of the moon
-    pub fn phaseangle(self, d: time::Date) -> time::Angle {
-        self.mooninfo(d).0
-    }
-    /// Returns the coordinates of the moon
-    ///
-    /// This code has a low accuracy of around 5 degrees
-    pub fn location(self, d: time::Date) -> Observation {
-        self.mooninfo(d).1
-    }
-
-    /// Returns the distance to the moon in AU
-    pub fn distance(self, d: time::Date) -> f64 {
-        self.mooninfo(d).1.distance_from_observer()
-    }
-
-    /// Returns angular diameter of the planet at current time
-    pub fn angdia(self, d: time::Date) -> time::Angle {
-        self.theta0 / self.distance(d)
-    }
-
     /// Calculates the moons horizontal parallax
     pub fn parallax(self, d: time::Date) -> time::Angle {
-        self.pi0 / self.distance(d)
-    }
-
-    /// Magnitude of the moon
-    pub fn magnitude(self, d: time::Date) -> f64 {
-        5.0 * (self.distance(d) / self.illumfrac(d).sqrt()).log10() + 0.21
+        self.pi0 / self.distance_from_earth(d)
     }
 }
 
@@ -171,7 +186,7 @@ mod tests {
     #[test]
     fn test_moonlocation() {
         assert_eq!(
-            MOON.location(time::Date::from_julian(2460748.554861)),
+            MOON.earth_observation(time::Date::from_julian(2460748.554861)),
             coord::Observation::from_polar(
                 time::Angle::from_degminsec(172, 5, 53.7),
                 time::Angle::from_degminsec(4, 2, 1.73),
@@ -183,7 +198,7 @@ mod tests {
     #[test]
     fn test_moonphase() {
         assert_eq!(
-            MOON.illumfrac(time::Date::from_calendar(
+            MOON.illuminated_fraction_from_earth(time::Date::from_calendar(
                 2025,
                 03,
                 29,
@@ -192,7 +207,7 @@ mod tests {
             0.002798391697423741
         );
         assert_eq!(
-            MOON.illumfrac(time::Date::from_calendar(
+            MOON.illuminated_fraction_from_earth(time::Date::from_calendar(
                 2025,
                 04,
                 09,
@@ -201,7 +216,7 @@ mod tests {
             0.860185142303757
         );
         assert_eq!(
-            MOON.magnitude(time::Date::from_calendar(
+            MOON.brightness_from_earth(time::Date::from_calendar(
                 2024,
                 12,
                 25,
@@ -214,11 +229,11 @@ mod tests {
     #[test]
     fn test_moondist() {
         assert_eq!(
-            MOON.distance(time::Date::from_julian(2460748.467894)),
+            MOON.distance_from_earth(time::Date::from_julian(2460748.467894)),
             0.002676570928057591
         );
         assert_eq!(
-            MOON.angdia(time::Date::from_julian(2460748.467894)),
+            MOON.angular_diameter_from_earth(time::Date::from_julian(2460748.467894)),
             time::Angle::from_degrees(0.499999999)
         );
     }
