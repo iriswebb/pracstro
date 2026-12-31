@@ -1,18 +1,43 @@
-/*! Segmented Solar Dynamics
-
-*/
-
+//! ABANDON ALL HOPE; YE WHO ENTER HERE
 use crate::alloc::string::ToString;
+use crate::coord::Observation;
+use crate::coord::Position;
 use crate::kepler::JPLRawElements;
-use crate::CelestialObject;
+use crate::sol::Planet;
+use crate::sol::EARTH;
+use crate::time;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
+use core::f64;
 use InterplanetaryProbeState::*;
 
 #[cfg(feature = "libm")]
 #[allow(unused_imports)]
 use core_maths::*;
+
+fn probe_position(p: &InterplanetaryProbe, d: crate::time::Date) -> Position {
+    use crate::CelestialObject;
+    match p.life[p.index_of_date(d)] {
+        Orbit(o) => {
+            let r = crate::kepler::kepl_obj(d, o);
+            Observation::from_ecliptical(r.lambda, r.beta, r.earthdist, d)
+                .centered_on(EARTH.position(d))
+        }
+        Planet(_, p) => p.position(d),
+        Crashed(_) => panic!("Position Requested after its lifetime"),
+    }
+}
+
+impl crate::CelestialObject for InterplanetaryProbe {
+    fn position(&self, d: time::Date) -> crate::coord::Position {
+        let (a, b, c) = probe_position(self, d).cartesian();
+        crate::coord::Position::from_cartesian(a, b, c)
+    }
+    fn speed(&self, d: time::Date) -> Option<f64> {
+        todo!()
+    }
+}
 
 /// The state of a space probe
 #[derive(Clone, Debug, PartialEq)]
@@ -20,7 +45,7 @@ pub enum InterplanetaryProbeState {
     /// In an orbit around the Sun
     Orbit(JPLRawElements),
     /// In an orbit around a Planet
-    Planet(f64, &'static crate::sol::Planet),
+    Planet(f64, &'static Planet),
     /// Crashed or Defunct
     Crashed(f64),
 }
@@ -61,24 +86,6 @@ impl InterplanetaryProbe {
         }
 
         selected
-    }
-}
-
-impl CelestialObject for InterplanetaryProbe {
-    fn position(&self, d: crate::time::Date) -> crate::coord::Position {
-        match self.life[self.index_of_date(d)] {
-            Orbit(o) => o.position(d),
-            Planet(_, p) => p.position(d),
-            Crashed(_) => panic!("Position Requested after its lifetime"),
-        }
-    }
-
-    fn speed(&self, d: crate::time::Date) -> Option<f64> {
-        match self.life[self.index_of_date(d)] {
-            Orbit(o) => o.speed(d),
-            Planet(_, p) => p.speed(d),
-            Crashed(_) => None,
-        }
     }
 }
 
@@ -786,12 +793,11 @@ pub fn gen_voyager_1() -> InterplanetaryProbe {
 
 #[cfg(test)]
 mod test {
-    use crate::{
-        probe::gen_voyager_1,
-        sol::EARTH,
-        time::{Angle, Date},
-        CelestialObject,
-    };
+    use crate::time::{Angle, Date};
+
+    use super::gen_voyager_1;
+    use crate::celobj::CelestialObject;
+    use crate::sol::EARTH;
 
     #[test]
     pub fn test_voy1() {
@@ -799,11 +805,10 @@ mod test {
         let l1 = voy1.observe(Date::from_calendar(1980, 5, 15, Angle::ZERO), &EARTH);
         let l2 = voy1.observe(Date::from_calendar(2026, 7, 25, Angle::ZERO), &EARTH);
         // Epoch bounds bug check
-        // let l3d = Date::from_calendar(1977, 12, 5, Angle::ZERO);
-        // let l3 = voy1.position(l3d).distance_from(EARTH.position(l3d));
+        let l3 = voy1.distance_from_earth(Date::from_calendar(1977, 12, 5, Angle::ZERO));
 
-        assert_eq!(l1.polar().1, Angle::from_degminsec(7, 44, 4.0));
-        assert_eq!(l2.polar().0, Angle::from_degminsec(258, 42, 55.0));
-        // assert_eq!(l3, 0.6835410404001772);
+        assert_eq!(l1.equatorial().1, Angle::from_degminsec(7, 44, 4.0));
+        assert_eq!(l2.equatorial().0, Angle::from_degminsec(258, 42, 55.0));
+        assert!((l3 - 0.6835410404001772).abs() < 0.0001);
     }
 }
