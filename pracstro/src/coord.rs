@@ -269,7 +269,7 @@ impl Position {
     }
 
     /// The distance from an object to the reference frame; The magnitude of the vector, in AU.
-    pub fn sun_distance(self) -> f64 {
+    pub fn distance_from_sun(self) -> f64 {
         self.0.length()
     }
 

@@ -94,7 +94,6 @@ name = "cgi-ephem"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "ephem-core",
  "html-escape",
  "iau_constellations",
  "pracstro",
@@ -167,15 +166,6 @@ version = "1.4.0"
 dependencies = [
  "chrono",
  "clap",
- "ephem-core",
- "pracstro",
-]
-
-[[package]]
-name = "ephem-core"
-version = "0.1.0"
-dependencies = [
- "chrono",
  "pracstro",
 ]
 
@@ -300,7 +290,6 @@ dependencies = [
 name = "pracstro-wasm"
 version = "1.0.0"
 dependencies = [
- "ephem-core",
  "pracstro",
  "wasm-bindgen",
  "web-sys",

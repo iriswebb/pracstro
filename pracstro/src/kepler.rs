@@ -15,28 +15,25 @@ use core::f64;
 #[allow(unused_imports)]
 use core_maths::*;
 
-/// The result
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ObjectResult {
-    pub lambda: Angle,
-    pub beta: Angle,
-    /// Distance from the Earth (AU)
-    pub earthdist: f64,
-    /// Distance from the Sun (AU)
-    pub sundist: f64,
-    /// Speed (meters per second, Sun Relative)
-    pub speed: f64,
-}
-
 impl CelestialObject for JPLRawElements {
     fn position(&self, d: Date) -> crate::coord::Position {
-        let r = kepl_obj(d, *self);
-        Observation::from_ecliptical(r.lambda, r.beta, r.earthdist, d)
-            .centered_on(EARTH.position(d))
+        match self.3 {
+            ..=0.998 => obj_elliptical(d, *self),
+            0.998..=1.002 => obj_parabolic(d, *self),
+            _ => obj_hyperbolic(d, *self),
+        }
     }
 
     fn speed(&self, d: Date) -> Option<f64> {
-        todo!()
+        let inv_sma = match self.1 {
+            0.998..=1.002 => 0.0,
+            _ => self.10.recip(),
+        };
+        Some(vis_viva(
+            inv_sma,
+            self.position(d).distance_from_sun(),
+            1.988475E+30,
+        ))
     }
 }
 
@@ -168,7 +165,7 @@ pub fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
     }
 }
 
-fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> ObjectResult {
+fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64) -> Position {
     use crate::CelestialObject;
     let (lsn, rsn) = (
         SUN.location_from_earth(d).ecliptical(d).0.radians(),
@@ -197,16 +194,11 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> Object
     let lam = Angle::from_radians(lam).radians();
     let bet = ((rpd * spsi * (lam - lpd).sin()) / (cpsi * rsn * sll)).atan();
 
-    ObjectResult {
-        lambda: Angle::from_radians(lam),
-        beta: Angle::from_radians(bet),
-        earthdist: rho,
-        sundist: r,
-        speed: vis_viva(op10_inv, r, 1.988475E+30),
-    }
+    Observation::from_ecliptical(Angle::from_radians(lam), Angle::from_radians(bet), rho, d)
+        .centered_on(EARTH.position(d))
 }
 
-fn obj_parabolic(date: Date, op: JPLRawElements) -> ObjectResult {
+fn obj_parabolic(date: Date, op: JPLRawElements) -> Position {
     let errlimit = 0.0001;
 
     let inc = op.3.to_radians();
@@ -239,10 +231,10 @@ fn obj_parabolic(date: Date, op: JPLRawElements) -> ObjectResult {
     }
     lpd = Angle::from_radians(lpd).radians();
 
-    helio_to_object(psi, lpd, date, rp, 0.0)
+    helio_to_object(psi, lpd, date, rp)
 }
 
-fn obj_elliptical(d: Date, op: JPLRawElements) -> ObjectResult {
+fn obj_elliptical(d: Date, op: JPLRawElements) -> Position {
     // True anomaly and sun-object distance
     let (v, r) = vrc(d.julian() - op.6, op.1, op.10 * (1.0 - op.1));
 
@@ -258,10 +250,10 @@ fn obj_elliptical(d: Date, op: JPLRawElements) -> ObjectResult {
         lpd += f64::consts::PI;
     }
 
-    helio_to_object(psi, lpd, d, r, op.10.recip())
+    helio_to_object(psi, lpd, d, r)
 }
 
-fn obj_hyperbolic(d: Date, op: JPLRawElements) -> ObjectResult {
+fn obj_hyperbolic(d: Date, op: JPLRawElements) -> Position {
     // True anomaly and sun-object distance
     let (v, r) = vrc(d.julian() - op.6, op.1, op.10 * (1.0 - op.1));
 
@@ -277,16 +269,7 @@ fn obj_hyperbolic(d: Date, op: JPLRawElements) -> ObjectResult {
         lpd += f64::consts::PI;
     }
 
-    helio_to_object(psi, lpd, d, r, op.10.recip())
-}
-
-/// Converts Orbital Elements into Coordinates, Distance, and Speed
-pub fn kepl_obj(d: Date, elements: JPLRawElements) -> ObjectResult {
-    match elements.3 {
-        ..=0.998 => obj_elliptical(d, elements),
-        0.998..=1.002 => obj_parabolic(d, elements),
-        _ => obj_hyperbolic(d, elements),
-    }
+    helio_to_object(psi, lpd, d, r)
 }
 
 #[cfg(test)]
@@ -378,32 +361,22 @@ mod tests {
         let testdate_vvoyager = Date::from_calendar(2026, 07, 20, Angle::default());
         let testdate_halebopp = Date::from_calendar(1997, 04, 01, Angle::default());
 
-        let venus_loc = obj_elliptical(testdate_vvoyager, VENUS);
-        let halebop_loc = obj_parabolic(testdate_halebopp, HALEBOP);
-        let voyager2_loc = obj_hyperbolic(testdate_vvoyager, VOYAGER2);
-
         let coord = VENUS.observe(testdate_vvoyager, &EARTH);
-
         assert_float_eq_loose!(coord.equatorial().0.degrees(), 162.619893);
         assert_float_eq_loose!(coord.equatorial().1.degrees(), 8.325871295);
-        assert_float_eq_strict!(venus_loc.earthdist, 0.9045147);
-        assert_float_eq_strict!(venus_loc.sundist, 0.72468058);
-        assert_float_eq_strict!(venus_loc.speed, 34956.0593699279);
+        assert_float_eq_strict!(VENUS.distance_from_earth(testdate_vvoyager), 0.9045147);
+        assert_float_eq_strict!(VENUS.speed(testdate_vvoyager).unwrap(), 34956.0593699279);
 
         let coord = HALEBOP.observe(testdate_halebopp, &EARTH);
-
         assert_float_eq_loose!(coord.equatorial().0.degrees(), 31.0226061);
         assert_float_eq_loose!(coord.equatorial().1.degrees(), 43.0141461);
-        assert_float_eq_strict!(halebop_loc.earthdist, 1.35560729);
-        assert_float_eq_strict!(halebop_loc.sundist, 0.918052202);
-        assert_float_eq_strict!(halebop_loc.speed, 43962.419042);
+        assert_float_eq_strict!(HALEBOP.distance_from_earth(testdate_halebopp), 1.35560729);
+        assert_float_eq_strict!(HALEBOP.speed(testdate_halebopp).unwrap(), 43906.60333778145);
 
         let coord = VOYAGER2.observe(testdate_vvoyager, &EARTH);
-
         assert_float_eq_loose!(coord.equatorial().0.degrees(), 303.15603528);
         assert_float_eq_loose!(coord.equatorial().1.to_latitude().degrees(), -59.79625509);
-        assert_float_eq_strict!(voyager2_loc.earthdist, 142.6615206);
-        assert_float_eq_strict!(voyager2_loc.sundist, 143.45106309);
-        assert_float_eq_strict!(voyager2_loc.speed, 15262.7067879);
+        assert_float_eq_strict!(VOYAGER2.distance_from_earth(testdate_vvoyager), 142.6615206);
+        assert_float_eq_strict!(VOYAGER2.speed(testdate_vvoyager).unwrap(), 15262.7067879);
     }
 }

@@ -13,4 +13,3 @@ repository = "https://github.com/oliverkwebb/deskephem"
 chrono = "0.4.40"
 clap = { version = "4.5.34", features = ["cargo"] }
 pracstro = { path = "../pracstro" }
-ephem-core = { path = "../ephem-core" }

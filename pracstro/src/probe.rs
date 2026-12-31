@@ -1,10 +1,7 @@
 //! ABANDON ALL HOPE; YE WHO ENTER HERE
 use crate::alloc::string::ToString;
-use crate::coord::Observation;
-use crate::coord::Position;
 use crate::kepler::JPLRawElements;
 use crate::sol::Planet;
-use crate::sol::EARTH;
 use crate::time;
 use alloc::string::String;
 use alloc::vec;
@@ -16,26 +13,20 @@ use InterplanetaryProbeState::*;
 #[allow(unused_imports)]
 use core_maths::*;
 
-fn probe_position(p: &InterplanetaryProbe, d: crate::time::Date) -> Position {
-    use crate::CelestialObject;
-    match p.life[p.index_of_date(d)] {
-        Orbit(o) => {
-            let r = crate::kepler::kepl_obj(d, o);
-            Observation::from_ecliptical(r.lambda, r.beta, r.earthdist, d)
-                .centered_on(EARTH.position(d))
-        }
-        Planet(_, p) => p.position(d),
-        Crashed(_) => panic!("Position Requested after its lifetime"),
-    }
-}
-
 impl crate::CelestialObject for InterplanetaryProbe {
     fn position(&self, d: time::Date) -> crate::coord::Position {
-        let (a, b, c) = probe_position(self, d).cartesian();
-        crate::coord::Position::from_cartesian(a, b, c)
+        match self.life[self.index_of_date(d)] {
+            Orbit(o) => o.position(d),
+            Planet(_, p) => p.position(d),
+            Crashed(_) => panic!("Position Requested after its lifetime"),
+        }
     }
     fn speed(&self, d: time::Date) -> Option<f64> {
-        todo!()
+        match self.life[self.index_of_date(d)] {
+            Orbit(o) => o.speed(d),
+            Planet(_, p) => p.speed(d),
+            Crashed(_) => None,
+        }
     }
 }
 

@@ -1,8 +1,6 @@
 //! WASM frontend for websites and other tools
 
-use ephem_core::*;
 use pracstro::time::Angle;
-use query::Property;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use wasm_bindgen::prelude::*;

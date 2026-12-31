@@ -1,12 +1,8 @@
 use pracstro::time;
-use value::*;
 
 /// Handles the reading and querying of the catalog of celestial objects
-use ephem_core::catalog;
 pub mod output;
 pub mod parse;
-use ephem_core::query;
-use ephem_core::value;
 
 /// pracstro provides a way to do this, but that isn't functional in a lot of contexts
 ///

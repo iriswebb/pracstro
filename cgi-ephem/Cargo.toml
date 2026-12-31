@@ -14,4 +14,3 @@ chrono = "0.4.40"
 iau_constellations = "0.1.1"
 html-escape = "0.2.13"
 pracstro = { path = "../pracstro" }
-ephem-core = { path = "../ephem-core" }

@@ -149,7 +149,7 @@ impl CelestialObject for Planet {
     fn speed(&self, d: time::Date) -> Option<f64> {
         Some(kepler::vis_viva(
             self.a + self.rates[0] * d.centuries(),
-            self.position(d).sun_distance(),
+            self.position(d).distance_from_sun(),
             1.988475E+30,
         ))
     }
@@ -157,7 +157,7 @@ impl CelestialObject for Planet {
 
 impl VisibleObject for Planet {
     fn brightness_from_earth(&self, d: time::Date) -> f64 {
-        5.0 * ((self.distance_from_earth(d) * self.position(d).sun_distance())
+        5.0 * ((self.distance_from_earth(d) * self.position(d).distance_from_sun())
             / self.illuminated_fraction_from_earth(d).sqrt())
         .log10()
             + self.v0
