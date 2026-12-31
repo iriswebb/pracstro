@@ -45,6 +45,7 @@ Each of these have one or two types that represent a certain kind of data:
 - [`Date`](time::Date) - An instant in continuous time.
 - [`Angle`](time::Angle) - An angle automatically corrected to be between \[0°, 360°\]. Which can also represent a time of day.
 - [`Position`](coord::Position) - A point in 3D space
+- [`Observation`](coord::Observation) - Polar coordinates with an arbitrary center
 - [`Planet`](sol::Planet) - A planets orbital properties, along with data required for orbital correction.
 - [`Moon`](moon::Moon) - The moons orbital properties.
 

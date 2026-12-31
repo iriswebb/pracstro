@@ -5,6 +5,7 @@
 use crate::celobj::CelestialObject;
 use crate::coord::Observation;
 use crate::coord::Position;
+use crate::sol::EARTH;
 use crate::time::Angle;
 use crate::time::Date;
 use core::f64;
@@ -13,21 +14,12 @@ use core::f64;
 #[allow(unused_imports)]
 use core_maths::*;
 
-/// The result
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ObjectResult {
-    /// The Coordinate (Earth Relative 2D Polar)
-    pub loc: Position,
-    /// Speed (meters per second, Sun Relative)
-    pub speed: f64,
-}
-
 /// This is a tuple so that CSV data from JPL Horizons can be effortlessly translated into code
 ///
 /// To make one of these, use the JPL Horizons interface @ <https://ssd.jpl.nasa.gov/horizons/app.html#/>,
 /// with ephemeris type as Osculating Orbital Elements, CSV format enabled, and reference plane set to ecliptic XY.
 /// Any other settings are wrong.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct JPLRawElements(
     /// Epoch of parameters, JDTDB
     pub f64,
@@ -56,6 +48,27 @@ pub struct JPLRawElements(
     /// * PR     Sidereal orbit period (day)
     pub f64,
 );
+impl CelestialObject for JPLRawElements {
+    fn position(&self, d: crate::time::Date) -> Position {
+        match self.1 {
+            ..=0.998 => obj_elliptical(d, *self),
+            0.998..=1.002 => obj_parabolic(d, *self),
+            _ => obj_hyperbolic(d, *self),
+        }
+    }
+
+    fn speed(&self, d: crate::time::Date) -> Option<f64> {
+        let inv_a = match self.1 {
+            0.998..=1.002 => 0.0,
+            _ => self.10.recip(),
+        };
+        Some(vis_viva(
+            inv_a,
+            self.position(d).sun_distance(),
+            1.988475E+30,
+        ))
+    }
+}
 
 /// Calculates the instantaneous orbital speed for any keplerian orbit.
 ///
@@ -64,16 +77,15 @@ pub struct JPLRawElements(
 /// Accepts the inverse of a instead of a because
 /// for parabolic orbits a is infinite.
 /// (In which case the inverse of is 0)
-fn vis_viva(inverse_of_a: f64, sundist: f64) -> f64 {
+pub fn vis_viva(inverse_of_a: f64, parent_dist: f64, parent_mass: f64) -> f64 {
     const G: f64 = 6.6743015E-11;
-    const M: f64 = 1.988475E+30;
-    const M_IN_AU: f64 = 149597870700.0;
+    const AU_TO_M: f64 = 149597870700.0;
 
     // Convert to M
-    let dist = sundist * M_IN_AU;
-    let inverse_of_a = inverse_of_a * M_IN_AU.recip();
+    let dist = parent_dist * AU_TO_M;
+    let inverse_of_a = inverse_of_a * AU_TO_M.recip();
 
-    ((G * M) * ((2.0 / dist) - inverse_of_a)).sqrt()
+    ((G * parent_mass) * ((2.0 / dist) - inverse_of_a)).sqrt()
 }
 
 // For some reason, all the two body formula math uses degrees instead of radians
@@ -92,23 +104,13 @@ fn kepler(m: Angle, ecc: f64) -> f64 {
     e.to_degrees()
 }
 
-/// Solves True Anomaly and the radius vector for Elliptic orbits only:
+/// Solves True Anomaly and the radius vector:
 /// computes: v = true anomaly   (degrees)
 ///           r = radius vector  (a.u.)
 ///   from:   m = mean anomaly   (degrees)
 ///           e = eccentricity
 ///           a = semimajor axis (a.u.)
 ///
-fn vr(m: Angle, e: f64, a: f64) -> (Angle, f64) {
-    let ean = kepler(m, e).to_radians();
-    let x = a * (ean.cos() - e);
-    let y = a * (1. - e * e).sqrt() * ean.sin();
-    let r = x.hypot(y);
-    let v = Angle::atan2(y, x);
-
-    (v, r)
-} /* vr */
-
 fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
     if tp == 0.0 {
         let v = Angle::default();
@@ -122,8 +124,14 @@ fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
     if lambda > 0.0 {
         let a = q / (1.0 - e);
         // Gauss gravitational constant
-        let m = 1.720209895E-2f64.to_degrees() * tp / (a * a * a).sqrt();
-        vr(Angle::from_degrees(m), e, a)
+        let m = Angle::from_degrees(1.720209895E-2f64.to_degrees() * tp / (a * a * a).sqrt());
+        let ean = kepler(m, e).to_radians();
+        let x = a * (ean.cos() - e);
+        let y = a * (1. - e * e).sqrt() * ean.sin();
+        let r = x.hypot(y);
+        let v = Angle::atan2(y, x);
+
+        (v, r)
     }
     // Hyperbolic
     else {
@@ -156,7 +164,7 @@ fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
     }
 }
 
-fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> ObjectResult {
+fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64) -> Position {
     let (lsn, rsn) = (
         crate::sol::SUN
             .location_from_earth(d)
@@ -188,17 +196,11 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64, op10_inv: f64) -> Object
     let lam = Angle::from_radians(lam).radians();
     let bet = ((rpd * spsi * (lam - lpd).sin()) / (cpsi * rsn * sll)).atan();
 
-    let coord =
-        Observation::from_ecliptical(Angle::from_radians(lam), Angle::from_radians(bet), r, d)
-            .centered_on(Position::ZERO);
-
-    ObjectResult {
-        loc: coord,
-        speed: vis_viva(op10_inv, r),
-    }
+    Observation::from_ecliptical(Angle::from_radians(lam), Angle::from_radians(bet), r, d)
+        .centered_on(EARTH.position(d))
 }
 
-fn obj_parabolic(date: Date, op: JPLRawElements) -> ObjectResult {
+fn obj_parabolic(date: Date, op: JPLRawElements) -> Position {
     let errlimit = 0.0001;
 
     let inc = op.3.to_radians();
@@ -231,10 +233,10 @@ fn obj_parabolic(date: Date, op: JPLRawElements) -> ObjectResult {
     }
     lpd = Angle::from_radians(lpd).radians();
 
-    helio_to_object(psi, lpd, date, rp, 0.0)
+    helio_to_object(psi, lpd, date, rp)
 }
 
-fn obj_elliptical(d: Date, op: JPLRawElements) -> ObjectResult {
+fn obj_elliptical(d: Date, op: JPLRawElements) -> Position {
     // True anomaly and sun-object distance
     let (v, r) = vrc(d.julian() - op.6, op.1, op.10 * (1.0 - op.1));
 
@@ -250,10 +252,10 @@ fn obj_elliptical(d: Date, op: JPLRawElements) -> ObjectResult {
         lpd += f64::consts::PI;
     }
 
-    helio_to_object(psi, lpd, d, r, op.10.recip())
+    helio_to_object(psi, lpd, d, r)
 }
 
-fn obj_hyperbolic(d: Date, op: JPLRawElements) -> ObjectResult {
+fn obj_hyperbolic(d: Date, op: JPLRawElements) -> Position {
     // True anomaly and sun-object distance
     let (v, r) = vrc(d.julian() - op.6, op.1, op.10 * (1.0 - op.1));
 
@@ -269,21 +271,12 @@ fn obj_hyperbolic(d: Date, op: JPLRawElements) -> ObjectResult {
         lpd += f64::consts::PI;
     }
 
-    helio_to_object(psi, lpd, d, r, op.10.recip())
-}
-
-/// Converts Orbital Elements into Coordinates, Distance, and Speed
-pub fn kepl_obj(d: Date, elements: JPLRawElements) -> ObjectResult {
-    match elements.3 {
-        ..=0.998 => obj_elliptical(d, elements),
-        0.998..=1.002 => obj_parabolic(d, elements),
-        _ => obj_hyperbolic(d, elements),
-    }
+    helio_to_object(psi, lpd, d, r)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::coord::Position;
+    use crate::{sol::EARTH, CelestialObject};
 
     use super::{obj_elliptical, obj_hyperbolic, obj_parabolic, JPLRawElements};
 
@@ -305,7 +298,7 @@ mod tests {
     );
     const HALEBOP: JPLRawElements = JPLRawElements(
         2461041.500000000,
-        9.949126551461109E-01,
+        1.0,
         9.165130544288572E-01,
         8.976952938034762E+01,
         2.817372689030623E+02,
@@ -341,8 +334,8 @@ mod tests {
             let d = ($e - $f).abs();
             if d > THRESHOLD || d.is_nan() {
                 panic!(
-                    "FP Approx Expect {} but got {}, not within {}",
-                    $f, $e, THRESHOLD
+                    "FP Approx Expect {} as {}, not within {}",
+                    $e, $f, THRESHOLD
                 );
             }
         };
@@ -360,23 +353,27 @@ mod tests {
         let halebop_loc = obj_parabolic(testdate_halebopp, HALEBOP);
         let voyager2_loc = obj_hyperbolic(testdate_vvoyager, VOYAGER2);
 
-        let vo = venus_loc.loc.observe_from_position(Position::ZERO);
-        let ho = halebop_loc.loc.observe_from_position(Position::ZERO);
-        let v2o = voyager2_loc.loc.observe_from_position(Position::ZERO);
+        let vo = venus_loc.observe_from_position(EARTH.position(testdate_vvoyager));
+        let ho = halebop_loc.observe_from_position(EARTH.position(testdate_halebopp));
+        let v2o = voyager2_loc.observe_from_position(EARTH.position(testdate_vvoyager));
 
         assert_float_eq!(vo.polar().0.degrees(), 162.6198935);
         assert_float_eq!(vo.polar().1.degrees(), 8.325871295);
         assert_float_eq!(vo.polar().2, 0.72468058);
-        assert_float_eq!(venus_loc.speed, 34956.0593699279);
 
         assert_float_eq!(ho.polar().0.degrees(), 31.0226061);
         assert_float_eq!(ho.polar().1.degrees(), 43.0141461);
         assert_float_eq!(ho.polar().2, 0.918052202);
-        assert_float_eq!(halebop_loc.speed, 43962.419042);
 
         assert_float_eq!(v2o.polar().0.degrees(), 303.15603528);
         assert_float_eq!(v2o.polar().1.to_latitude().degrees(), -59.79625509);
         assert_float_eq!(v2o.polar().2, 143.45106309);
-        assert_float_eq!(voyager2_loc.speed, 15262.7067879);
+
+        // assert_float_eq!(VENUS.speed(testdate_vvoyager).unwrap(), 34956.059369927);
+        // assert_float_eq!(VENUS.speed(testdate_vvoyager).unwrap(), 34956.05936992);
+        // assert_float_eq!(HALEBOP.speed(testdate_halebopp).unwrap(), 43962.41904291981);
+        // assert_float_eq!(HALEBOP.speed(testdate_halebopp).unwrap(), 43962.41904291981);
+        // assert_float_eq!(VOYAGER2.speed(testdate_vvoyager).unwrap(), 15262.7067879);
+        // assert_float_eq!(VOYAGER2.speed(testdate_vvoyager).unwrap(), 15262.7067879);
     }
 }

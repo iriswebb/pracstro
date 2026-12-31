@@ -30,6 +30,7 @@ Orbital property and correction numbers from <https://ssd.jpl.nasa.gov/planets/a
 use crate::{
     celobj::{CelestialObject, VisibleObject},
     coord::Position,
+    kepler,
     time::{self, Angle},
 };
 
@@ -42,12 +43,6 @@ use core_maths::*;
 pub struct Sun;
 /// The Sun
 pub const SUN: Sun = Sun;
-
-impl core::fmt::Display for Sun {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "Sun")
-    }
-}
 
 impl CelestialObject for Sun {
     fn position(&self, _: time::Date) -> Position {
@@ -70,10 +65,6 @@ impl VisibleObject for Sun {
 
     fn angular_diameter_from_earth(&self, d: time::Date) -> Angle {
         time::Angle::from_degrees(0.5333333333) / self.distance_from_earth(d)
-    }
-
-    fn phase_angle_from_earth(&self, _: time::Date) -> Angle {
-        Angle::ZERO
     }
 }
 
@@ -106,12 +97,6 @@ pub struct Planet {
     pub theta0: time::Angle,
     /// Visual Magnitude at 1AU
     pub v0: f64,
-}
-
-impl core::fmt::Display for Planet {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.name)
-    }
 }
 
 impl CelestialObject for Planet {
@@ -161,14 +146,18 @@ impl CelestialObject for Planet {
         Position::from_cartesian(tx, ty, tz)
     }
 
-    fn speed(&self, _d: time::Date) -> Option<f64> {
-        todo!()
+    fn speed(&self, d: time::Date) -> Option<f64> {
+        Some(kepler::vis_viva(
+            self.a + self.rates[0] * d.centuries(),
+            self.position(d).sun_distance(),
+            1.988475E+30,
+        ))
     }
 }
 
 impl VisibleObject for Planet {
     fn brightness_from_earth(&self, d: time::Date) -> f64 {
-        5.0 * ((self.distance_from_earth(d) * self.distance_from_sun(d))
+        5.0 * ((self.distance_from_earth(d) * self.position(d).sun_distance())
             / self.illuminated_fraction_from_earth(d).sqrt())
         .log10()
             + self.v0
@@ -180,20 +169,6 @@ impl VisibleObject for Planet {
 
     fn angular_diameter_from_earth(&self, d: time::Date) -> Angle {
         self.theta0 / self.distance_from_earth(d)
-    }
-
-    fn phase_angle_from_earth(&self, d: time::Date) -> Angle {
-        let sep = SUN
-            .location_from_earth(d)
-            .elongation(self.location_from_earth(d));
-        let (tx, ty, tz) = self.position(d).cartesian();
-        let sp = (tx * tx + ty * ty + tz * tz).sqrt();
-        let upa = time::Angle::asin(SUN.distance_from_earth(d) * (sep.sin() / sp));
-        if (tx * tx + ty * ty + tz * tz).sqrt() < 1.0 {
-            upa
-        } else {
-            upa + time::Angle::from_degrees(180.0)
-        }
     }
 }
 

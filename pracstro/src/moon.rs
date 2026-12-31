@@ -10,11 +10,11 @@ Contains one main type, `Moon`, with methods for:
 * Magnitude
 * Parallax
 */
-use core::fmt::Display;
 
 use crate::{
     celobj::CelestialObject,
     coord::{self, Observation},
+    kepler,
     sol::{self, EARTH},
     time, VisibleObject,
 };
@@ -61,19 +61,17 @@ pub const MOON: Moon = Moon {
     pi0: time::Angle::from_degrees(0.0024428825934),
 };
 
-impl Display for Moon {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "Earth Moon")
-    }
-}
-
 impl CelestialObject for Moon {
     fn position(&self, d: time::Date) -> coord::Position {
         self.mooninfo(d).1.centered_on(EARTH.position(d))
     }
 
-    fn speed(&self, _d: time::Date) -> Option<f64> {
-        todo!()
+    fn speed(&self, d: time::Date) -> Option<f64> {
+        Some(kepler::vis_viva(
+            self.a.recip(),
+            self.distance_from_earth(d),
+            5.9722E+24,
+        ))
     }
 
     fn distance_from_earth(&self, d: time::Date) -> f64 {
@@ -89,14 +87,6 @@ impl VisibleObject for Moon {
 
     fn emits_own_light(&self) -> bool {
         false
-    }
-
-    fn illuminated_fraction_from_earth(&self, d: time::Date) -> f64 {
-        (1.0 - self.mooninfo(d).0.cos()) / 2.0
-    }
-
-    fn phase_angle_from_earth(&self, d: time::Date) -> time::Angle {
-        self.mooninfo(d).0
     }
 
     fn angular_diameter_from_earth(&self, d: time::Date) -> time::Angle {
@@ -181,6 +171,8 @@ impl Moon {
 
 #[cfg(test)]
 mod tests {
+    use crate::time::Angle;
+
     use super::*;
 
     #[test]
@@ -204,7 +196,7 @@ mod tests {
                 29,
                 time::Angle::default()
             )),
-            0.002798391697423741
+            0.002850120600636663
         );
         assert_eq!(
             MOON.illuminated_fraction_from_earth(time::Date::from_calendar(
@@ -213,7 +205,7 @@ mod tests {
                 09,
                 time::Angle::default()
             )),
-            0.860185142303757
+            0.861098223005635
         );
         assert_eq!(
             MOON.brightness_from_earth(time::Date::from_calendar(
@@ -222,7 +214,11 @@ mod tests {
                 25,
                 time::Angle::default()
             )),
-            -11.345717451467952
+            -11.35274790880015
+        );
+        assert_eq!(
+            MOON.speed(time::Date::from_calendar(2026, 12, 30, Angle::ZERO)),
+            Some(1034.3810541970117)
         );
     }
 

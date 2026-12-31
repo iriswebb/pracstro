@@ -1,9 +1,7 @@
 //! Celestial object trait for generics
 
-use core::fmt::Display;
-
 use crate::coord::{Observation, Position};
-use crate::sol::EARTH;
+use crate::sol::{EARTH, SUN};
 use crate::time::{self, Angle};
 
 #[cfg(feature = "libm")]
@@ -11,7 +9,7 @@ use crate::time::{self, Angle};
 use core_maths::*;
 
 /// A celestial object, defined by the ability to query its position from time
-pub trait CelestialObject: Display {
+pub trait CelestialObject {
     /// The absolute position of the object, equatorial heliocentric ICRF AU
     fn position(&self, d: time::Date) -> Position;
 
@@ -33,11 +31,6 @@ pub trait CelestialObject: Display {
     fn distance_from_earth(&self, d: time::Date) -> f64 {
         self.position(d).observe(d, &EARTH).distance_from_observer()
     }
-
-    /// Solar distance
-    fn distance_from_sun(&self, d: time::Date) -> f64 {
-        self.position(d).sun_distance()
-    }
 }
 
 /// An object with brightness
@@ -52,7 +45,19 @@ pub trait VisibleObject: CelestialObject {
     fn angular_diameter_from_earth(&self, d: time::Date) -> Angle;
 
     /// The phase angle of the object
-    fn phase_angle_from_earth(&self, d: time::Date) -> Angle;
+    fn phase_angle_from_earth(&self, d: time::Date) -> Angle {
+        let sep = SUN
+            .location_from_earth(d)
+            .elongation(self.location_from_earth(d));
+        let (tx, ty, tz) = self.position(d).cartesian();
+        let sp = (tx * tx + ty * ty + tz * tz).sqrt();
+        let upa = time::Angle::asin(SUN.distance_from_earth(d) * (sep.sin() / sp));
+        if (tx * tx + ty * ty + tz * tz).sqrt() < 1.0 {
+            upa
+        } else {
+            upa + time::Angle::from_degrees(180.0)
+        }
+    }
 
     /// Returns the illuminated fraction of a object
     fn illuminated_fraction_from_earth(&self, d: time::Date) -> f64 {

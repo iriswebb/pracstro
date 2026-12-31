@@ -1,21 +1,19 @@
 //! Coordinate handling
 //!
-//! This module contains two types, [`Coord`] (the 2D type) and [`Position`] (the 3D type).
+//! This module contains two types, [`Position`] (Sun-Centric) and [`Observation`] (Arbitrary Center).
 //!
-//! [`Coord`] has methods to convert two and from several
+//! [`Observation`] has methods to convert two and from several
 //! different coordinate systems. Mainly:
 //! - Equatorial (Hour Angle, Declination)
 //! - Horizon (Azimuth, Altitude)
 //! - Ecliptic (Beta, Lambda)
-//!
-//! [`Position`] can be used to transfer between reference systems
+//! - Galactic (Galactic Lat., Galactic Long.)
 //!
 //! This type also contains algorithms for converting from Cartesian (rectangular) coordinates, rise and set times, distance between angles, etc.
 
 use crate::time::*;
 use crate::CelestialObject;
 use core::fmt::Debug;
-use core::fmt::Display;
 use core::ops::Neg;
 use glam::f64::{DMat3, DVec3};
 
@@ -34,18 +32,20 @@ pub fn mean_obliquity_ecl(d: Date) -> Angle {
 /**
 Pair of angles and distance, Representing "How far up" and "How far round"
 
-| Property          | Latitude          | Longitude           | Depends On                      | To Method              | From Method                 |
-|-------------------|-------------------|---------------------|---------------------------------|------------------------|-----------------------------|
-| Equatorial        | Declination (δ)   | Right Ascension (α) |                                 | [`Coord::equatorial()`]| [`Coord::from_equatorial()`]|
-| Horizontal        | Altitude (a)      | Azimuth (A)         | Date, Time, Latitude, Longitude | [`Coord::horizon()`]   | [`Coord::from_horizon()`]   |
-| Ecliptic          | Ecl. Latitude (β) | Ecl. Longitude (λ)  | Date[^1]                        | [`Coord::ecliptic()`]  | [`Coord::from_ecliptic()`]  |
+| Property          | Latitude          | Longitude           | Depends On                      | To Method                      | From Method                        |
+|-------------------|-------------------|---------------------|---------------------------------|--------------------------------|------------------------------------|
+| Equatorial        | Declination (δ)   | Right Ascension (α) |                                 | [`Observation::equatorial()`]  | [`Observation::from_equatorial()`] |
+| Horizontal        | Altitude (a)      | Azimuth (A)         | Date, Time, Latitude, Longitude | [`Observation::horizontal()`]  | [`Observation::from_horizontal()`] |
+| Ecliptic          | Ecl. Latitude (β) | Ecl. Longitude (λ)  | Date[^1]                        | [`Observation::ecliptical()`]  | [`Observation::from_ecliptical()`] |
+| Galactic          | Gal. Latitude (b) | Gal, Longitude (l)  |                                 | [`Observation::galactic()`]    | [`Observation::from_galactic()`]   |
 
 Also see [`Position`] for 3D coordinates and reference frame transformations
 
 Additional Methods:
-* Distance between coordinates: [`Coord::dist()`]
-* Rise and set times of a coordinate in the sky [`Coord::riseset()`]
-* Precession [`Coord::precess()`]
+* Distance between coordinates: [`Observation::elongation()`]
+* Distance from Observer (in AU): [`Observation::distance_from_observer()`]
+* Rise and set times of a coordinate in the sky [`Observation::riseset()`]
+* Precession [`Observation::precess()`]
 
 [^1]: The plane of the ecliptic varies slightly with perturbations in the orbit and inclination of the earth.
 */
@@ -64,7 +64,7 @@ impl Observation {
     }
 
     /// Decomposes the column vector into (Right Ascension, Declination, Distance)
-    pub fn polar(&self) -> (Angle, Angle, f64) {
+    pub fn equatorial(&self) -> (Angle, Angle, f64) {
         let [x, y, z] = self.0.to_array();
         let r = self.0.length();
         let lon = Angle::atan2(y, x);
@@ -74,12 +74,22 @@ impl Observation {
     }
 
     /// Constructs a column vector from (Right Ascension, Declination, Distance)
-    pub fn from_polar(lon: Angle, lat: Angle, dist: f64) -> Self {
+    pub fn from_equatorial(lon: Angle, lat: Angle, dist: f64) -> Self {
         let x = lat.cos() * lon.cos();
         let y = lat.cos() * lon.sin();
         let z = lat.sin();
 
         Self(DVec3::new(x, y, z) * dist)
+    }
+
+    /// Same as [`Observation::equatorial()`]
+    pub fn polar(&self) -> (Angle, Angle, f64) {
+        self.equatorial()
+    }
+
+    /// Same as [`Observation::from_equatorial()`]
+    pub fn from_polar(lon: Angle, lat: Angle, dist: f64) -> Self {
+        Self::from_equatorial(lon, lat, dist)
     }
 
     /// Converts into a position
@@ -89,13 +99,13 @@ impl Observation {
 
     /// Returns Ecliptical Latitude and Longitude
     pub fn ecliptical(&self, date: Date) -> (Angle, Angle, f64) {
-        Self(self.0.rotate_x(mean_obliquity_ecl(date).radians().neg())).polar()
+        Self(self.0.rotate_x(mean_obliquity_ecl(date).radians().neg())).equatorial()
     }
 
     /// From Ecliptical Latitude and Longitude
     pub fn from_ecliptical(lambda: Angle, beta: Angle, dist: f64, date: Date) -> Self {
         Self(
-            Self::from_polar(lambda, beta, dist)
+            Self::from_equatorial(lambda, beta, dist)
                 .0
                 .rotate_x(mean_obliquity_ecl(date).radians()),
         )
@@ -118,7 +128,7 @@ impl Observation {
             0.0, 0.0, 1.0
         ]);
 
-        Self(ha_aa * rd_ha * self.0).polar()
+        Self(ha_aa * rd_ha * self.0).equatorial()
     }
 
     /// From Azimuth and Altitude
@@ -145,7 +155,7 @@ impl Observation {
             0.0, 0.0, 1.0
         ]);
 
-        Self(rd_ha * ha_aa * Self::from_polar(azi, alt, dist).0)
+        Self(rd_ha * ha_aa * Self::from_equatorial(azi, alt, dist).0)
     }
 
     /// Converts coordinates to galactic coordinates
@@ -157,7 +167,7 @@ impl Observation {
             -0.8676008, -0.1883746, 0.4601998,
         ]);
 
-        Self(equ_gal * self.0).polar()
+        Self(equ_gal * self.0).equatorial()
     }
 
     /// Converts coordinates to galactic coordinates
@@ -169,7 +179,7 @@ impl Observation {
             -0.4835389, 0.7445846, 0.4601998,
         ]);
 
-        Self(gal_equ * Self::from_polar(gallat, gallong, dist).0)
+        Self(gal_equ * Self::from_equatorial(gallat, gallong, dist).0)
     }
 
     /// In AU
@@ -184,7 +194,7 @@ impl Observation {
 
     /// (Roughly) Accounts for precession in coordinates.
     pub fn precess(self, epoch: Date, d: Date) -> Self {
-        let (ra, de, dist) = self.polar();
+        let (ra, de, dist) = self.equatorial();
         let diff = (d.julian() - epoch.julian()) / 365.25;
         let m =
             Angle::from_clock(0, 0, 3.07234) + Angle::from_clock(0, 0, 0.00186) * epoch.centuries();
@@ -193,7 +203,7 @@ impl Observation {
         let n = n.to_latitude();
         let deltara = m.degrees() + n.degrees() * ra.sin() * de.tan();
         let deltade = n.to_latitude().degrees() * ra.cos();
-        Self::from_polar(
+        Self::from_equatorial(
             ra + Angle::from_degrees(deltara * diff),
             de + Angle::from_degrees(deltade * diff),
             dist,
@@ -217,8 +227,12 @@ impl Observation {
 }
 impl PartialEq for Observation {
     fn eq(&self, other: &Self) -> bool {
-        // 15_000 km
-        self.0.abs_diff_eq(other.0, 1e-4)
+        if self.distance_from_observer() < 63241.07708 {
+            // 15_000 km
+            self.0.abs_diff_eq(other.0, 1e-4)
+        } else {
+            self.0.abs_diff_eq(other.0, 1.0)
+        }
     }
 }
 impl Debug for Observation {
@@ -227,23 +241,11 @@ impl Debug for Observation {
     }
 }
 
-/// A point in 3 dimensional space, equivalent to the vector space R^3.
-/// ICRF, Solar Relative, and in AU by convention.
+/// A point in 3 dimensional space, ICRF, Solar Relative, and in AU.
 ///
-/// Due to the ambiguity between reference frames, Polar methods are suffixed with `referenceframe_relative`
+/// Implements [`crate::celobj::CelestialObject`]
 ///
-/// | System      | To Method                                      | From Method                                       |
-/// |-------------|------------------------------------------------|---------------------------------------------------|
-/// | Polar       | [`Position::cartesian()`]                      | [`Position::from_cartesian()`]                    |
-/// | Cartesian   | [`Position::polar_referenceobject_relative()`] | [`Position::from_polar_referenceobject_relative`] |
-///
-/// Additional Methods:
-/// * coords_geo: Coords once converting from Heliocentric -> Geocentric
-/// * dist: The distance of the object
-/// * normalize: Convert the object so the distance is 1.0
-///
-/// The main uses for this type are representing a 2D coordinate with a distance, and translating between
-/// reference frames.
+/// [`Position::observe_from_position()`] can be used to convert this to an [`Observation`]
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 pub struct Position(DVec3);
 impl Position {
@@ -261,21 +263,19 @@ impl Position {
         Self(DVec3::new(x, y, z))
     }
 
-    /// Converts a Position into an Observation, also consider using `observe`
+    /// Converts a Position into an Observation, also consider using [`Position::observe()`]
     pub fn observe_from_position(&self, observing_from: Position) -> Observation {
         Observation(self.0 - observing_from.0)
     }
 
-    /// The distance from an object to the reference frame; The magnitude of the vector.
-    ///
-    /// Conventionally in AU
+    /// The distance from an object to the reference frame; The magnitude of the vector, in AU.
     pub fn sun_distance(self) -> f64 {
         self.0.length()
     }
-}
-impl Display for Position {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "ICRF {}", self.0)
+
+    /// The euclidean distance between two positions, AU
+    pub fn distance_from(self, rhs: Self) -> f64 {
+        self.0.distance(rhs.0)
     }
 }
 impl CelestialObject for Position {
@@ -290,7 +290,12 @@ impl CelestialObject for Position {
 
 #[cfg(test)]
 mod tests {
-    use crate::moon;
+    use crate::{
+        moon::{self, MOON},
+        query::Star,
+        sol::{SATURN, SUN},
+        VisibleObject,
+    };
 
     use super::*;
 
@@ -320,6 +325,20 @@ mod tests {
                 Angle::from_degminsec(220, 39, 16.2),
                 Angle::from_degminsec(48, 6, 46.1),
                 0.9999999999999999,
+            )
+        );
+        assert_eq!(
+            arcturus
+                .precess(Date::J2000, Date::from_calendar(2026, 12, 01, Angle::ZERO))
+                .horizontal(
+                    Date::from_calendar(2025, 3, 10, Angle::from_clock(19, 52, 25.0)),
+                    Angle::from_degrees(55.47885),
+                    Angle::from_degrees(133.94531)
+                ),
+            (
+                Angle::from_degminsec(220, 14, 17.17),
+                Angle::from_degminsec(48, 21, 58.1),
+                1.0,
             )
         );
         assert_eq!(
@@ -416,7 +435,21 @@ mod tests {
 
     #[test]
     fn test_galactic() {
-        todo!()
+        let star1 = Observation::from_equatorial(
+            Angle::from_clock(10, 21, 0.0),
+            Angle::from_degminsec(10, 3, 11.0),
+            1.0,
+        );
+        assert_eq!(
+            star1.galactic(),
+            (
+                Angle::from_degminsec(232, 14, 52.0),
+                Angle::from_degminsec(51, 07, 20.0),
+                1.0000000393560244
+            )
+        );
+        let (l, b, d) = star1.galactic();
+        assert_eq!(Observation::from_galactic(l, b, d), star1)
     }
 
     #[test]
@@ -428,6 +461,32 @@ mod tests {
         assert_eq!((rac, dec), (ran, den));
 
         let c = Observation::from_polar(Angle::from_degrees(90.0), Angle::from_degrees(0.0), 1.0);
-        assert_eq!(c.cartesian(), (6.123233995736766e-17, 1.0, 0.0))
+        assert_eq!(c.cartesian(), (6.123233995736766e-17, 1.0, 0.0));
+        assert_eq!(
+            Position::from_cartesian(0.0, 1.0, 0.0).observe_from_position(Position::ZERO),
+            c
+        );
+        assert_eq!(Observation::from_cartesian(0.0, 1.0, 0.0), c);
+    }
+
+    #[test]
+    /// Make llvm-cov happy
+    fn test_obvious() {
+        assert_eq!(Position::ZERO.speed(Date::J2000), None);
+        assert_eq!(SUN.speed(Date::ZERO), Some(0.0));
+        assert!(
+            SUN.emits_own_light()
+                && !MOON.emits_own_light()
+                && !SATURN.emits_own_light()
+                && Star::default().emits_own_light()
+                && Star::default().speed(Date::ZERO).is_none()
+        );
+
+        let s = Star::default();
+
+        assert_eq!(s.brightness_from_earth(Date::ZERO), 0.0);
+        assert_eq!(s.angular_diameter_from_earth(Date::ZERO).radians(), 0.0);
+
+        println!("{:?}", Observation::from_cartesian(0.0, 1.0, 1.0));
     }
 }

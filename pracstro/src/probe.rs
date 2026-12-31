@@ -3,7 +3,7 @@
 */
 
 use crate::alloc::string::ToString;
-use crate::kepler::{self, JPLRawElements};
+use crate::kepler::JPLRawElements;
 use crate::CelestialObject;
 use alloc::string::String;
 use alloc::vec;
@@ -64,26 +64,21 @@ impl InterplanetaryProbe {
     }
 }
 
-impl core::fmt::Display for InterplanetaryProbe {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.name)
-    }
-}
-
 impl CelestialObject for InterplanetaryProbe {
     fn position(&self, d: crate::time::Date) -> crate::coord::Position {
         match self.life[self.index_of_date(d)] {
-            Orbit(o) => {
-                let r = kepler::kepl_obj(d, o);
-                r.loc
-            }
+            Orbit(o) => o.position(d),
             Planet(_, p) => p.position(d),
             Crashed(_) => panic!("Position Requested after its lifetime"),
         }
     }
 
-    fn speed(&self, _d: crate::time::Date) -> Option<f64> {
-        todo!()
+    fn speed(&self, d: crate::time::Date) -> Option<f64> {
+        match self.life[self.index_of_date(d)] {
+            Orbit(o) => o.speed(d),
+            Planet(_, p) => p.speed(d),
+            Crashed(_) => None,
+        }
     }
 }
 
@@ -793,7 +788,7 @@ pub fn gen_voyager_1() -> InterplanetaryProbe {
 mod test {
     use crate::{
         probe::gen_voyager_1,
-        sol::SUN,
+        sol::EARTH,
         time::{Angle, Date},
         CelestialObject,
     };
@@ -801,13 +796,14 @@ mod test {
     #[test]
     pub fn test_voy1() {
         let voy1 = gen_voyager_1();
-        let l1 = voy1.observe(Date::from_calendar(1980, 5, 15, Angle::ZERO), &SUN);
-        let l2 = voy1.observe(Date::from_calendar(2026, 7, 25, Angle::ZERO), &SUN);
+        let l1 = voy1.observe(Date::from_calendar(1980, 5, 15, Angle::ZERO), &EARTH);
+        let l2 = voy1.observe(Date::from_calendar(2026, 7, 25, Angle::ZERO), &EARTH);
         // Epoch bounds bug check
-        // let l3 = voy1.position(Date::from_calendar(1977, 12, 5, Angle::ZERO));
+        // let l3d = Date::from_calendar(1977, 12, 5, Angle::ZERO);
+        // let l3 = voy1.position(l3d).distance_from(EARTH.position(l3d));
 
         assert_eq!(l1.polar().1, Angle::from_degminsec(7, 44, 4.0));
         assert_eq!(l2.polar().0, Angle::from_degminsec(258, 42, 55.0));
-        // assert!((l3 - 0.6835410404001772).abs() < 0.0001);
+        // assert_eq!(l3, 0.6835410404001772);
     }
 }
