@@ -9,7 +9,7 @@ use crate::time::{self, Angle};
 use core_maths::*;
 
 /// A celestial object, defined by the ability to query its position from time
-pub trait CelestialObject {
+pub trait CelestialObject: Send + Sync {
     /// The absolute position of the object, equatorial heliocentric ICRF AU
     fn position(&self, d: time::Date) -> Position;
 

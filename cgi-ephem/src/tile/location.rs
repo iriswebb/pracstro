@@ -4,10 +4,10 @@ use crate::text::{ANSIColors, Color};
 use crate::tile;
 use crate::value::CrdView;
 use iau_constellations;
-use pracstro::coord::Coord;
+use pracstro::coord::Observation;
 use pracstro::time;
 
-pub fn zodiac_of(coord: Coord, date: time::Date) -> &'static str {
+pub fn zodiac_of(coord: Observation, date: time::Date) -> &'static str {
     [
         "Aries",
         "Taurus",
@@ -21,10 +21,10 @@ pub fn zodiac_of(coord: Coord, date: time::Date) -> &'static str {
         "Capricorn",
         "Aquarius",
         "Pisces",
-    ][(coord.ecliptic(date).0.degrees() / 30.0) as usize]
+    ][(coord.ecliptical(date).0.degrees() / 30.0) as usize]
 }
 
-pub fn location_tile(location: Coord, line: usize, date: time::Date) -> Vec<text::TextAtom> {
+pub fn location_tile(location: Observation, line: usize, date: time::Date) -> Vec<text::TextAtom> {
     let coords_1875 = location
         .precess(
             date,

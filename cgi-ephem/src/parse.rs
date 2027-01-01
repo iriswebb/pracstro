@@ -1,6 +1,6 @@
+use crate::ephem_core::value::CelestObj;
 use crate::{timestep, value};
 use chrono::prelude::*;
-use ephem_core::value::CelestObj;
 use pracstro::{coord, time};
 
 fn suffix_num(s: &str, j: &str) -> Option<f64> {
@@ -137,7 +137,9 @@ pub fn object(
     if s.starts_with("latlong:") {
         let ll = latlong(s.strip_prefix("latlong:").ok_or("Bad prefix")?)?
             .ok_or("Raw coordinate must not be none")?;
-        return Ok(CelestObj::Crd(coord::Coord::from_equatorial(ll.1, ll.0)));
+        return Ok(CelestObj::Crd(coord::Observation::from_equatorial(
+            ll.1, ll.0, 1.0,
+        )));
     };
     cat.get(s.as_str()).cloned().ok_or("Unknown Object")
 }

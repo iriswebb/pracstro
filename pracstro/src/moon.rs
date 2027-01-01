@@ -92,6 +92,10 @@ impl VisibleObject for Moon {
     fn angular_diameter_from_earth(&self, d: time::Date) -> time::Angle {
         self.theta0 / self.distance_from_earth(d)
     }
+
+    fn phase_angle_from_earth(&self, d: time::Date) -> time::Angle {
+        self.mooninfo(d).0
+    }
 }
 
 impl Moon {
@@ -196,7 +200,7 @@ mod tests {
                 29,
                 time::Angle::default()
             )),
-            0.002850120600636663
+            0.002798391697423741
         );
         assert_eq!(
             MOON.illuminated_fraction_from_earth(time::Date::from_calendar(
@@ -205,7 +209,7 @@ mod tests {
                 09,
                 time::Angle::default()
             )),
-            0.861098223005635
+            0.860185142303757
         );
         assert_eq!(
             MOON.brightness_from_earth(time::Date::from_calendar(
@@ -214,7 +218,7 @@ mod tests {
                 25,
                 time::Angle::default()
             )),
-            -11.35274790880015
+            -11.345717451467952
         );
         assert_eq!(
             MOON.speed(time::Date::from_calendar(2026, 12, 30, Angle::ZERO)),

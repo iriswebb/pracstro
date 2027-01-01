@@ -1,4 +1,8 @@
-use crate::timestep;
+use crate::{
+    ephem_core::value,
+    ephem_core::{query::Property, value::CelestObj},
+    timestep,
+};
 use chrono::prelude::*;
 use pracstro::{coord, time};
 
@@ -136,8 +140,8 @@ pub fn object(
     if s.starts_with("latlong:") {
         let ll = latlong(s.strip_prefix("latlong:").ok_or("Bad prefix")?)?
             .ok_or("Raw coordinate must not be none")?;
-        return Ok(value::CelestObj::Crd(coord::Coord::from_equatorial(
-            ll.1, ll.0,
+        return Ok(value::CelestObj::Crd(coord::Observation::from_equatorial(
+            ll.1, ll.0, 1.0,
         )));
     };
     cat.get(s.as_str()).cloned().ok_or("Unknown Object")
@@ -145,7 +149,7 @@ pub fn object(
 
 pub fn property(
     sm: &str,
-    cat: &std::collections::HashMap<&'static str, value::CelestObj>,
+    cat: &std::collections::HashMap<&'static str, CelestObj>,
 ) -> Result<Property, &'static str> {
     let s = &sm.to_lowercase();
     if s.starts_with("angbetween:") {

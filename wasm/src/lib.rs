@@ -4,6 +4,10 @@ use pracstro::time::Angle;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use wasm_bindgen::prelude::*;
+
+use crate::ephem_core::query::{self, Property};
+use crate::ephem_core::{catalog, value};
+mod ephem_core;
 extern crate web_sys;
 
 /// This is needed for speed, to not format the catalog every query.
@@ -16,7 +20,7 @@ pub unsafe fn catalog_init() -> bool {
     CATALOG.set(catalog::read()).is_ok()
 }
 
-pub fn parse_property(s: &str) -> Result<query::Property, &'static str> {
+pub fn parse_property(s: &str) -> Result<Property, &'static str> {
     match s {
         "equ" | "equa" | "equatorial" => Ok(Property::Equatorial),
         "horiz" | "horizontal" => Ok(Property::Horizontal),

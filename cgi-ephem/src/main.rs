@@ -4,6 +4,7 @@ use std::env;
 
 use crate::text::{ANSI_DRIVER, HTML_DRIVER, TEXT_DRIVER};
 
+mod ephem_core;
 /// Handles the reading and querying of the catalog of celestial objects
 pub mod parse;
 pub mod query;

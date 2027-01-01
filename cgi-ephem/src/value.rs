@@ -29,8 +29,8 @@ pub enum CelObj {
     Planet(sol::Planet),
     Moon,
     Sun,
-    Star(ephem_core::catalog::Star),
-    Crd(coord::Coord),
+    Star(crate::ephem_core::catalog::Star),
+    Crd(coord::Observation),
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -44,7 +44,7 @@ pub enum AngView {
 pub enum Value {
     Date(time::Date),
     Ang(time::Angle, AngView),
-    Crd(coord::Coord, CrdView),
+    Crd(coord::Observation, CrdView),
     Num(f64),
     Dist(f64),
     Phase(time::Angle, PhaseView),
@@ -119,7 +119,7 @@ impl fmt::Display for Value {
                     )
                 }
                 Value::Crd(c, CrdView::Ecliptic(d)) => {
-                    let d = c.ecliptic(*d);
+                    let d = c.ecliptical(*d);
                     write!(
                         f,
                         "{} {}",
@@ -194,7 +194,7 @@ impl fmt::Display for Value {
                     )
                 }
                 Value::Crd(c, CrdView::Ecliptic(d)) => {
-                    let d = c.ecliptic(*d);
+                    let d = c.ecliptical(*d);
                     write!(
                         f,
                         "[{:#}, {:#}]",

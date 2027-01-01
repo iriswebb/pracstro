@@ -1,5 +1,5 @@
+use crate::ephem_core::value::CelestObj;
 use crate::value::*;
-use ephem_core::value::CelestObj;
 use pracstro::{self, moon, sol, time};
 use pracstro::{CelestialObject, VisibleObject};
 use std::fmt;
@@ -64,14 +64,11 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Moon) => Ok(Value::Crd(
-            moon::MOON
-                .location(rf.date)
-                .precess(time::Date::from_julian(2451545.0), rf.date),
+            moon::MOON.location_from_earth(rf.date),
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Star(s)) => Ok(Value::Crd(
-            s.loc_j2k
-                .precess(time::Date::from_julian(2451545.0), rf.date),
+            s.loc_j2k.location_from_earth(rf.date),
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Crd(s)) => Ok(Value::Crd(s, CrdView::Equatorial)),
@@ -112,7 +109,7 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
             let Value::Crd(o, _) = property_of(&c, Property::Equatorial, rf)? else {
                 unreachable!();
             };
-            Ok(Value::Ang(p.dist(o), AngView::Angle))
+            Ok(Value::Ang(p.elongation(o), AngView::Angle))
         }
         (Property::Distance, CelestObj::Planet(p)) => {
             Ok(Value::Dist(p.distance_from_earth(rf.date)))
@@ -120,20 +117,28 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
         (Property::Distance, CelestObj::Sun) => {
             Ok(Value::Dist(sol::SUN.distance_from_earth(rf.date)))
         }
-        (Property::Distance, CelestObj::Moon) => Ok(Value::Dist(moon::MOON.distance(rf.date))),
+        (Property::Distance, CelestObj::Moon) => {
+            Ok(Value::Dist(moon::MOON.distance_from_earth(rf.date)))
+        }
         (Property::Distance, CelestObj::Star(s)) => {
             Ok(Value::Dist((1.0 / (s.pi.degrees() * 3600.0)) * 206_265.0))
         }
-        (Property::Magnitude, CelestObj::Planet(p)) => Ok(Value::Num(p.brightness(rf.date))),
+        (Property::Magnitude, CelestObj::Planet(p)) => {
+            Ok(Value::Num(p.brightness_from_earth(rf.date)))
+        }
         (Property::Magnitude, CelestObj::Star(s)) => Ok(Value::Num(s.mag)),
-        (Property::Magnitude, CelestObj::Sun) => Ok(Value::Num(sol::SUN.brightness(rf.date))),
-        (Property::Magnitude, CelestObj::Moon) => Ok(Value::Num(moon::MOON.magnitude(rf.date))),
+        (Property::Magnitude, CelestObj::Sun) => {
+            Ok(Value::Num(sol::SUN.brightness_from_earth(rf.date)))
+        }
+        (Property::Magnitude, CelestObj::Moon) => {
+            Ok(Value::Num(moon::MOON.brightness_from_earth(rf.date)))
+        }
         (Property::PhaseDefault, CelestObj::Planet(p)) => Ok(Value::Phase(
             p.phase_angle_from_earth(rf.date),
             PhaseView::Default(hemisphere(rf.latlong)),
         )),
         (Property::PhaseDefault, CelestObj::Moon) => Ok(Value::Phase(
-            moon::MOON.phaseangle(rf.date),
+            moon::MOON.phase_angle_from_earth(rf.date),
             PhaseView::Default(hemisphere(rf.latlong)),
         )),
         (Property::PhaseEmoji, _) => {
@@ -173,9 +178,10 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
             sol::SUN.angular_diameter_from_earth(rf.date),
             AngView::Angle,
         )),
-        (Property::AngDia, CelestObj::Moon) => {
-            Ok(Value::Ang(moon::MOON.angdia(rf.date), AngView::Angle))
-        }
+        (Property::AngDia, CelestObj::Moon) => Ok(Value::Ang(
+            moon::MOON.angular_diameter_from_earth(rf.date),
+            AngView::Angle,
+        )),
         (Property::PhaseDefault, _) => Err("Can't get phase of a star"),
         (_, CelestObj::Crd(_)) => Err("Can't get that property for a raw coordinate"),
         (Property::AngDia, CelestObj::Star(_)) => Err("Angular diameter of star not known"),
@@ -203,7 +209,7 @@ pub fn run(
 pub struct CGIData {
     pub dist: f64,
     pub brightness: f64,
-    pub location: pracstro::coord::Coord,
+    pub location: pracstro::coord::Observation,
     pub angdia: Option<time::Angle>,
     pub phaseangle: Option<f64>,
 }

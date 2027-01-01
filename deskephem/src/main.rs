@@ -1,5 +1,8 @@
 use pracstro::time;
 
+use crate::ephem_core::value::{CelestObj, Location};
+
+mod ephem_core;
 /// Handles the reading and querying of the catalog of celestial objects
 pub mod output;
 pub mod parse;
@@ -70,7 +73,7 @@ mod timestep {
 
 fn main() {
     use clap::{arg, command};
-    let cat = catalog::read();
+    let cat = ephem_core::catalog::read();
     let ccheck = cat.clone();
     let matches = command!()
     	.help_template("{before-help}{name} ({version}) - {about-with-newline}\n{usage-heading} {usage}\n\n{all-args}{after-help}\n\nWritten by {author}")
@@ -104,14 +107,15 @@ fn main() {
     };
 
     let obj = matches.get_one::<CelestObj>("object").unwrap().clone();
-    let propl: Vec<query::Property> = matches
-        .get_many::<query::Property>("properties")
+    let propl: Vec<ephem_core::query::Property> = matches
+        .get_many::<ephem_core::query::Property>("properties")
         .unwrap()
         .cloned()
         .collect();
 
     let q = |loc: Location, d: time::Date| {
-        query::run(&obj, &propl, loc, d).unwrap_or_else(|x| panic!("Failed to parse query: {x}"))
+        ephem_core::query::run(&obj, &propl, loc, d)
+            .unwrap_or_else(|x| panic!("Failed to parse query: {x}"))
     };
 
     (formatter.start)();

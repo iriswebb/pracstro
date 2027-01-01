@@ -1,8 +1,8 @@
+use crate::ephem_core::value::CelestObj;
 use crate::text::TextFormatting;
 use crate::text::{self, TextAtom};
 use crate::text::{ANSIColors, Color};
 use crate::tile::*;
-use ephem_core::value::CelestObj;
 
 pub fn color_of(obj: &CelestObj) -> Color {
     match obj {
