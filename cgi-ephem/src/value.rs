@@ -1,4 +1,4 @@
-use pracstro::{coord, sol, time};
+use pracstro::{coord, time};
 use std::fmt;
 
 pub type Location = Option<(time::Angle, time::Angle)>;
@@ -22,15 +22,6 @@ pub enum PhaseView {
 pub enum CrdView {
     Equatorial,
     Ecliptic(time::Date),
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub enum CelObj {
-    Planet(sol::Planet),
-    Moon,
-    Sun,
-    Star(crate::ephem_core::catalog::Star),
-    Crd(coord::Observation),
 }
 
 #[derive(Debug, PartialEq, Clone)]

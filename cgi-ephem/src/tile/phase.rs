@@ -1,21 +1,17 @@
-use crate::ephem_core::value::CelestObj;
 use crate::text::TextFormatting;
 use crate::text::{self, TextAtom};
 use crate::text::{ANSIColors, Color};
 use crate::tile::*;
 
-pub fn color_of(obj: &CelestObj) -> Color {
-    match obj {
-        CelestObj::Moon => Color(ANSIColors::White, false),
-        CelestObj::Planet(p) => match p.name {
-            "Venus" | "Pluto" => Color(ANSIColors::White, true),
-            "Mars" => Color(ANSIColors::Red, false),
-            "Jupiter" | "Saturn" => Color(ANSIColors::Yellow, false),
-            "Uranus" => Color(ANSIColors::Cyan, true),
-            "Neptune" => Color(ANSIColors::Blue, false),
-            "Mercury" => Color(ANSIColors::White, false),
-            _ => unreachable!(),
-        },
+pub fn color_of(name: &str) -> Color {
+    match name {
+        "moon" => Color(ANSIColors::White, false),
+        "Venus" | "Pluto" => Color(ANSIColors::White, true),
+        "Mars" => Color(ANSIColors::Red, false),
+        "Jupiter" | "Saturn" => Color(ANSIColors::Yellow, false),
+        "Uranus" => Color(ANSIColors::Cyan, true),
+        "Neptune" => Color(ANSIColors::Blue, false),
+        "Mercury" => Color(ANSIColors::White, false),
         _ => unreachable!(),
     }
 }
@@ -50,7 +46,7 @@ pub fn crecent_slice(phaseangle: f64, line: usize, aspect_ratio: f64, numlines: 
     result
 }
 
-pub fn phase_tile(phaseangle: f64, line: usize, obj: &CelestObj) -> Vec<TextAtom> {
+pub fn phase_tile(phaseangle: f64, line: usize, obj: &str) -> Vec<TextAtom> {
     match line {
         0 => vec![text::TextAtom {
             content: format!("{:-^53}+", " Phase "),

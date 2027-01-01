@@ -44,7 +44,6 @@ pub enum AngView {
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Value {
-    Date(time::Date),
     Ang(time::Angle, AngView),
     Crd(coord::Observation, CrdView),
     Num(f64),
@@ -83,7 +82,6 @@ impl fmt::Display for Value {
 
         if !f.alternate() {
             match self {
-                Value::Date(d) => write!(f, "{}", d.unix()),
                 Value::Ang(p, AngView::Angle) => {
                     let (d, m, s) = p.degminsec();
                     write!(f, "{:02}°{:02}′{:02.1}″", d, m, s)
@@ -167,7 +165,6 @@ impl fmt::Display for Value {
             }
         } else {
             match self {
-                Value::Date(d) => write!(f, "{}", d.unix()),
                 Value::RsTime(d) => {
                     if d.is_none() {
                         write!(f, "none")

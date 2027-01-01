@@ -1,13 +1,9 @@
-use ephem_core::catalog;
 use pracstro::time;
 use std::env;
 
 use crate::text::{ANSI_DRIVER, HTML_DRIVER, TEXT_DRIVER};
 
-mod ephem_core;
 /// Handles the reading and querying of the catalog of celestial objects
-pub mod parse;
-pub mod query;
 pub mod text;
 pub mod tile;
 pub mod value;
@@ -85,15 +81,42 @@ fn main() {
     };
 
     let date = time::Date::now();
-    let obj = parse::object(argv[2].as_str(), &catalog::read());
+    let catalog = pracstro::query::BasicCatalog::with_all();
+    let o = catalog
+        .0
+        .get(&argv[2].as_str().to_lowercase())
+        .expect("The Specified Object does not Exist");
 
-    if obj.is_err() {
-        println!("The specified object does not exist");
-        return;
+    /// All the data needed for the CGI Display
+    #[derive(Default, Clone, Copy)]
+    pub struct CGIData {
+        pub dist: f64,
+        pub brightness: f64,
+        pub location: pracstro::coord::Observation,
+        pub angdia: Option<time::Angle>,
+        pub phaseangle: Option<f64>,
     }
-    let obj = obj.unwrap();
 
-    let data = query::generate_cgi_data(&obj, date);
+    let data = match o {
+        pracstro::query::QueryableObject::Visible(v) => CGIData {
+            dist: v.distance_from_earth(date),
+            brightness: v.brightness_from_earth(date),
+            location: v.location_from_earth(date),
+            angdia: Some(v.angular_diameter_from_earth(date)),
+            phaseangle: if !v.emits_own_light() {
+                Some(v.phase_angle_from_earth(date).radians())
+            } else {
+                None
+            },
+        },
+        pracstro::query::QueryableObject::Invisible(v) => CGIData {
+            dist: v.distance_from_earth(date),
+            brightness: 0.0,
+            location: v.location_from_earth(date),
+            angdia: None,
+            phaseangle: None,
+        },
+    };
 
     print!("{}", driver.header);
     print!(
@@ -115,7 +138,7 @@ fn main() {
     let phase_tile: Vec<String> = if let Some(phaseangle) = data.phaseangle {
         (0..=14)
             .map(|x| {
-                tile::phase::phase_tile(phaseangle, x, &obj)
+                tile::phase::phase_tile(phaseangle, x, argv[2].as_str().to_lowercase().as_str())
                     .into_iter()
                     .map(driver.render_atom)
                     .collect::<String>()
