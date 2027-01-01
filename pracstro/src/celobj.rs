@@ -1,4 +1,4 @@
-//! Celestial object trait for generics
+//! Celestial Object traits
 
 use crate::coord::{Observation, Position};
 use crate::sol::{EARTH, SUN};

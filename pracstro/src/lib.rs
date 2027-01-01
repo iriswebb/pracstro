@@ -35,11 +35,12 @@ Average of many tests, n = 40,000:
 | Full ephemeris | 3,406ns (3.4µs)      | 1,208,833ns (1.2ms) |
 
 # Structure
-This library contains 4 primary modules, which build upon the ones before them:
 1. [`time`] for the conversion and representation of times, dates, and angles.
 2. [`coord`] for the conversion and representation of coordinates.
 3. [`sol`] for the calculation of properties of planets and the sun.
 4. [`moon`] for the calculation of properties of the moon.
+5. [`probe`] for the calculation of space probe positions
+6. [`celobj`] for generalized object traits
 
 Each of these have one or two types that represent a certain kind of data:
 - [`Date`](time::Date) - An instant in continuous time.
@@ -63,6 +64,7 @@ pub mod celobj;
 pub mod coord;
 pub mod kepler;
 pub mod moon;
+/// Space Probe Position Calculation
 pub mod probe;
 pub mod query;
 pub mod sol;

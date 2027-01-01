@@ -198,7 +198,8 @@ fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64) -> Position {
         .centered_on(EARTH.position(d))
 }
 
-fn obj_parabolic(date: Date, op: JPLRawElements) -> Position {
+/// Calculates Position for a Parabolic Object
+pub fn obj_parabolic(date: Date, op: JPLRawElements) -> Position {
     let errlimit = 0.0001;
 
     let inc = op.3.to_radians();
@@ -234,7 +235,8 @@ fn obj_parabolic(date: Date, op: JPLRawElements) -> Position {
     helio_to_object(psi, lpd, date, rp)
 }
 
-fn obj_elliptical(d: Date, op: JPLRawElements) -> Position {
+/// Calculates Position for an Elliptical Object
+pub fn obj_elliptical(d: Date, op: JPLRawElements) -> Position {
     // True anomaly and sun-object distance
     let (v, r) = vrc(d.julian() - op.6, op.1, op.10 * (1.0 - op.1));
 
@@ -253,7 +255,8 @@ fn obj_elliptical(d: Date, op: JPLRawElements) -> Position {
     helio_to_object(psi, lpd, d, r)
 }
 
-fn obj_hyperbolic(d: Date, op: JPLRawElements) -> Position {
+/// Calculates Position for a Hyperbolic Object
+pub fn obj_hyperbolic(d: Date, op: JPLRawElements) -> Position {
     // True anomaly and sun-object distance
     let (v, r) = vrc(d.julian() - op.6, op.1, op.10 * (1.0 - op.1));
 
@@ -276,7 +279,7 @@ fn obj_hyperbolic(d: Date, op: JPLRawElements) -> Position {
 mod tests {
     use crate::{sol::EARTH, CelestialObject};
 
-    use super::{obj_elliptical, obj_hyperbolic, obj_parabolic, JPLRawElements};
+    use super::JPLRawElements;
 
     // Test Objects (Generated using JPL Horizons, all elements dated 2026-01-01T00:00:00 TBD)
     const VENUS: JPLRawElements = JPLRawElements(

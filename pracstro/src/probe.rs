@@ -1,4 +1,3 @@
-//! ABANDON ALL HOPE; YE WHO ENTER HERE
 use crate::alloc::string::ToString;
 use crate::kepler::JPLRawElements;
 use crate::sol::Planet;

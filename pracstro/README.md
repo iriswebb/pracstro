@@ -4,7 +4,7 @@ pracstro is an astronomy library made from a collection of other algorithms that
 compact, principled, and easy to understand. It's made for calculating properties
 of celestial objects, such as the moon, sun, planets, and stars.
 
-```
+```rust
 use pracstro::*;
 use pracstro::celobj::CelestialObject;
 
@@ -34,18 +34,19 @@ Average of many tests, n = 40,000:
 
 # Structure
 
-This library contains 4 primary modules, which build upon the ones before them:
-
 1. [`time`] for the conversion and representation of times, dates, and angles.
 2. [`coord`] for the conversion and representation of coordinates.
 3. [`sol`] for the calculation of properties of planets and the sun.
 4. [`moon`] for the calculation of properties of the moon.
+5. [`probe`] for the calculation of space probe positions
+6. [`celobj`] for generalized object traits
 
 Each of these have one or two types that represent a certain kind of data:
 
 - [`Date`](time::Date) - An instant in continuous time.
 - [`Angle`](time::Angle) - An angle automatically corrected to be between \[0°, 360°\]. Which can also represent a time of day.
 - [`Position`](coord::Position) - A point in 3D space
+- [`Observation`](coord::Observation) - Polar coordinates with an arbitrary center
 - [`Planet`](sol::Planet) - A planets orbital properties, along with data required for orbital correction.
 - [`Moon`](moon::Moon) - The moons orbital properties.
 
@@ -84,6 +85,7 @@ The algorithms in this library are from several sources, mainly:
 - <https://www.celestialprogramming.com/> by Greg Miller
 - _Practical astronomy with Your Calculator_ by Peter Duffett-Smith
 - _Astronomical Formulae for Calculators_ by Jean Meeus
+- XEphem libastro
 
 Additional tools similar to this in job:
 
