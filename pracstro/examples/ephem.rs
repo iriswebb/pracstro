@@ -3,7 +3,7 @@ use pracstro::{celobj::CelestialObject, sol, time};
 fn main() {
     let now = time::Date::now();
     for p in sol::PLANETS {
-        let (ra, de, _) = p.location_from_earth(now).polar();
+        let (ra, de, _) = p.observe_from_earth(now).polar();
         let ((rah, ram, _), (ded, dem, _)) = (ra.clock(), de.to_latitude().degminsec());
         println!(
             "{:<10} {:>2}h{:02} RA {:>3}°{:02}' De {:.2} AU",

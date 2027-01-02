@@ -23,13 +23,15 @@ pub trait CelestialObject: Send + Sync {
     }
 
     /// Coordinates, Earth Relative
-    fn location_from_earth(&self, d: time::Date) -> Observation {
+    fn observe_from_earth(&self, d: time::Date) -> Observation {
         self.position(d).observe(d, &EARTH)
     }
 
     /// The distance from earth
     fn distance_from_earth(&self, d: time::Date) -> f64 {
-        self.position(d).observe(d, &EARTH).distance_from_observer()
+        self.position(d)
+            .observe_from_earth(d)
+            .distance_from_observer()
     }
 }
 
@@ -47,12 +49,11 @@ pub trait VisibleObject: CelestialObject {
     /// The phase angle of the object
     fn phase_angle_from_earth(&self, d: time::Date) -> Angle {
         let sep = SUN
-            .location_from_earth(d)
-            .elongation(self.location_from_earth(d));
-        let (tx, ty, tz) = self.position(d).cartesian();
-        let sp = (tx * tx + ty * ty + tz * tz).sqrt();
+            .observe_from_earth(d)
+            .elongation(self.observe_from_earth(d));
+        let sp = self.position(d).distance_from_sun();
         let upa = time::Angle::asin(SUN.distance_from_earth(d) * (sep.sin() / sp));
-        if (tx * tx + ty * ty + tz * tz).sqrt() < 1.0 {
+        if sp < 1.0 {
             upa
         } else {
             upa + time::Angle::from_degrees(180.0)

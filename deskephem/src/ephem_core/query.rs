@@ -54,19 +54,19 @@ pub fn property_of(obj: &CelestObj, q: Property, rf: &RefFrame) -> Result<Value,
     }
     match (q, obj.clone()) {
         (Property::Equatorial, CelestObj::Planet(p)) => Ok(Value::Crd(
-            p.location_from_earth(rf.date),
+            p.observe_from_earth(rf.date),
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Sun) => Ok(Value::Crd(
-            sol::SUN.location_from_earth(rf.date),
+            sol::SUN.observe_from_earth(rf.date),
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Moon) => Ok(Value::Crd(
-            moon::MOON.location_from_earth(rf.date),
+            moon::MOON.observe_from_earth(rf.date),
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Star(s)) => Ok(Value::Crd(
-            s.loc_j2k.location_from_earth(rf.date),
+            s.loc_j2k.observe_from_earth(rf.date),
             CrdView::Equatorial,
         )),
         (Property::Equatorial, CelestObj::Crd(s)) => Ok(Value::Crd(s, CrdView::Equatorial)),

@@ -168,7 +168,7 @@ pub fn vrc(tp: f64, e: f64, q: f64) -> (Angle, f64) {
 fn helio_to_object(psi: f64, lpd: f64, d: Date, r: f64) -> Position {
     use crate::CelestialObject;
     let (lsn, rsn) = (
-        SUN.location_from_earth(d).ecliptical(d).0.radians(),
+        SUN.observe_from_earth(d).ecliptical(d).0.radians(),
         SUN.distance_from_earth(d),
     );
     /* heliocentric latitude (ecl) */

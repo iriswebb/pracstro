@@ -101,7 +101,7 @@ fn main() {
         pracstro::query::QueryableObject::Visible(v) => CGIData {
             dist: v.distance_from_earth(date),
             brightness: v.brightness_from_earth(date),
-            location: v.location_from_earth(date),
+            location: v.observe_from_earth(date),
             angdia: Some(v.angular_diameter_from_earth(date)),
             phaseangle: if !v.emits_own_light() {
                 Some(v.phase_angle_from_earth(date).radians())
@@ -112,7 +112,7 @@ fn main() {
         pracstro::query::QueryableObject::Invisible(v) => CGIData {
             dist: v.distance_from_earth(date),
             brightness: 0.0,
-            location: v.location_from_earth(date),
+            location: v.observe_from_earth(date),
             angdia: None,
             phaseangle: None,
         },

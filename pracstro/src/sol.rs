@@ -18,7 +18,7 @@ use pracstro::celobj::CelestialObject;
 
 let now = time::Date::now();
 for p in sol::PLANETS {
-    let (ra, de, _) =  p.location_from_earth(now).polar();
+    let (ra, de, _) =  p.observe_from_earth(now).polar();
     let ((rah, ram, _), (ded, dem, _)) = (ra.clock(), de.to_latitude().degminsec());
     println!("{:<10} {:>2}h{:02} RA {:>3}°{:02}' De {:.2} AU", p.name, rah, ram, ded, dem, p.distance_from_earth(now));
 }
@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn test_sunpos() {
         assert_eq!(
-            SUN.location_from_earth(time::Date::from_julian(2268932.541667)),
+            SUN.observe_from_earth(time::Date::from_julian(2268932.541667)),
             coord::Observation::from_polar(
                 time::Angle::from_degminsec(298, 29, 42.42),
                 time::Angle::from_degminsec(-20, 55, 0.91664),
@@ -398,7 +398,7 @@ mod tests {
     #[test]
     fn test_lambdasun() {
         assert_eq!(
-            SUN.location_from_earth(time::Date::from_calendar(
+            SUN.observe_from_earth(time::Date::from_calendar(
                 1980,
                 7,
                 27,
@@ -418,7 +418,7 @@ mod tests {
     #[test]
     fn test_planet() {
         assert_eq!(
-            VENUS.location_from_earth(time::Date::from_calendar(
+            VENUS.observe_from_earth(time::Date::from_calendar(
                 2025,
                 3,
                 12,
